@@ -1,4 +1,3 @@
-
 <?php
 
 ini_set('session.use_strict_mode', 1);
@@ -23,6 +22,7 @@ require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/config/csrf.php';
 require_once __DIR__ . '/controllers/AccessControl.php';
 require_once __DIR__ . '/controllers/AuthController.php';
+require_once __DIR__ . '/controllers/DonController.php';
 
 $timeout = 1800;
 
@@ -61,6 +61,7 @@ $db = Database::getInstance()->getConnection();
 AccessControl::syncRoleFromDb($db);
 
 $controller = new AuthController();
+$donController = new DonController();
 
 $action = $_GET['action'] ?? 'home';
 
@@ -160,7 +161,6 @@ switch ($action) {
                 $_SESSION['message'] = 'User created successfully.';
                 header('Location: index.php?action=admin');
                 exit;
-
             } catch (InvalidArgumentException $e) {
                 $error = $e->getMessage();
                 $old = $_POST;
@@ -204,7 +204,6 @@ switch ($action) {
                 $_SESSION['message'] = 'User updated successfully.';
                 header('Location: index.php?action=admin');
                 exit;
-
             } catch (InvalidArgumentException $e) {
                 $error = $e->getMessage();
                 $old = $_POST;
@@ -241,13 +240,51 @@ switch ($action) {
         try {
             $controller->deleteUser($id);
             $_SESSION['message'] = 'User deleted successfully.';
-
         } catch (InvalidArgumentException $e) {
             $_SESSION['message'] = $e->getMessage();
         }
 
         header('Location: index.php?action=admin');
         exit;
+
+    case 'don_list':
+
+        $dons = $donController->listeNonVendus();
+        $csrfToken = getCsrfToken();
+
+        require __DIR__ . '/views/dons/don_list.php';
+        break;
+
+    case 'don_propose':
+
+        $erreurs = [];
+        $old = [];
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $erreurs = $donController->validerNonVendu($_POST);
+            $old = $_POST;
+
+            if (empty($erreurs)) {
+                $nonVendu = new NonVenduModel(
+                    null,
+                    trim($_POST['produit']),
+                    (float) str_replace(',', '.', $_POST['quantite_kg']),
+                    trim($_POST['date_limite']),
+                    'disponible',
+                    (int) $_SESSION['user_id']
+                );
+
+                $donController->addNonVendu($nonVendu);
+                $_SESSION['message'] = 'Votre don a bien été proposé.';
+                header('Location: index.php?action=don_propose');
+                exit;
+            }
+        }
+
+        $csrfToken = getCsrfToken();
+
+        require __DIR__ . '/views/dons/don_propose.php';
+        break;
 
     case 'logout':
 
@@ -283,4 +320,3 @@ switch ($action) {
         echo "Page not found.";
         break;
 }
-
