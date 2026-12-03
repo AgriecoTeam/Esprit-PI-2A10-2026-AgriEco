@@ -44,6 +44,7 @@ return [
 
         'don_propose' => ['agriculteur'],
         'don_suivi' => ['agriculteur'],
+        'don_modifier' => ['agriculteur'],
         'don_*' => ['association'],
 
 	'addUser' => ['admin'],

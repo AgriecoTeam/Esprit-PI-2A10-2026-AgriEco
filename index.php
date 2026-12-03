@@ -359,6 +359,50 @@ switch ($action) {
         require __DIR__ . '/views/dons/don_suivi.php';
         break;
 
+    case 'don_modifier':
+
+        $idAgriculteur = (int) $_SESSION['user_id'];
+        $id = (int) ($_GET['id'] ?? $_POST['id'] ?? 0);
+        $don = $donController->getNonVendu($id);
+
+        if (!$don || (int) $don['id_agriculteur'] !== $idAgriculteur) {
+            $_SESSION['message'] = 'Don introuvable ou accès refusé.';
+            header('Location: index.php?action=don_suivi');
+            exit;
+        }
+
+        $erreurs = [];
+        $old = $don;
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $erreurs = $donController->validerNonVendu($_POST);
+            $old = array_merge($don, $_POST);
+
+            if (empty($erreurs)) {
+                $quantite = (float) str_replace(',', '.', $_POST['quantite_kg']);
+                $statut = ($quantite <= 0) ? 'epuise' : 'disponible';
+
+                $nonVendu = new NonVenduModel(
+                    $id,
+                    trim($_POST['produit']),
+                    $quantite,
+                    trim($_POST['date_limite']),
+                    $statut,
+                    $idAgriculteur
+                );
+
+                $donController->updateNonVendu($nonVendu, $id);
+                $_SESSION['message'] = 'Votre don a bien été modifié.';
+                header('Location: index.php?action=don_suivi');
+                exit;
+            }
+        }
+
+        $csrfToken = getCsrfToken();
+
+        require __DIR__ . '/views/dons/don_modifier.php';
+        break;
+
     case 'admin_dons':
 
         $dons = $donController->listeNonVendus();
