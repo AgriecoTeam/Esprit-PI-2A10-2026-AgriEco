@@ -249,7 +249,7 @@ switch ($action) {
 
     case 'don_list':
 
-        $dons = $donController->listeNonVendus();
+        $dons = $donController->listeDonsDisponibles();
         $csrfToken = getCsrfToken();
 
         require __DIR__ . '/views/dons/don_list.php';
@@ -284,6 +284,79 @@ switch ($action) {
         $csrfToken = getCsrfToken();
 
         require __DIR__ . '/views/dons/don_propose.php';
+        break;
+
+    case 'don_demande':
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: index.php?action=don_list');
+            exit;
+        }
+
+        $idDon = (int) ($_POST['id_non_vendu'] ?? 0);
+        $idAssociation = (int) $_SESSION['user_id'];
+        $don = $donController->getNonVendu($idDon);
+
+        $erreurs = $donController->validerDemande($_POST, $don);
+
+        if (empty($erreurs) && $donController->aDejaUneDemandeEnAttente($idDon, $idAssociation)) {
+            $erreurs['doublon'] = 'Vous avez déjà une demande en attente pour ce don.';
+        }
+
+        if (empty($erreurs)) {
+            $demande = new DemandeModel(
+                null,
+                (float) str_replace(',', '.', $_POST['quantite_kg']),
+                'en_attente',
+                $idDon,
+                $idAssociation
+            );
+            $donController->addDemande($demande);
+            $_SESSION['message'] = 'Votre demande a bien été envoyée.';
+        } else {
+            $_SESSION['message'] = implode(' ', $erreurs);
+        }
+
+        header('Location: index.php?action=don_list');
+        exit;
+
+    case 'don_suivi':
+
+        $idAgriculteur = (int) $_SESSION['user_id'];
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $demande = $donController->getDemande((int) ($_POST['id_demande'] ?? 0));
+            $don = $demande
+                ? $donController->getNonVendu($demande['id_non_vendu'])
+                : null;
+
+            if (
+                !$don
+                || (int) $don['id_agriculteur'] !== $idAgriculteur
+                || $demande['statut'] !== 'en_attente'
+            ) {
+                $_SESSION['message'] = 'Action impossible sur cette demande.';
+            } elseif (($_POST['reponse'] ?? '') === 'acceptee') {
+                if ((float) $demande['quantite_kg'] > (float) $don['quantite_kg']) {
+                    $_SESSION['message'] = 'Stock insuffisant pour accepter.';
+                } else {
+                    $donController->accepterDemande($demande, $don);
+                    $_SESSION['message'] = 'Demande acceptée, stock mis à jour.';
+                }
+            } else {
+                $donController->refuserDemande($demande['id']);
+                $_SESSION['message'] = 'Demande refusée.';
+            }
+
+            header('Location: index.php?action=don_suivi');
+            exit;
+        }
+
+        $mesDons = $donController->listeDonsAgriculteur($idAgriculteur);
+        $demandesRecues = $donController->listeDemandesRecues($idAgriculteur);
+        $csrfToken = getCsrfToken();
+
+        require __DIR__ . '/views/dons/don_suivi.php';
         break;
 
     case 'logout':
