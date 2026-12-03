@@ -8,7 +8,7 @@ class AuthController
     private const PUBLIC_ROLES = ['client', 'agriculteur', 'association'];
     private const ALL_ROLES = ['agriculteur', 'client', 'association', 'admin'];
     private const SESSION_LIFETIME = 1800;
-    private const LOGIN_URL = '/agrieco/index.php?page=login';
+    private const LOGIN_URL = '/agrieco/index.php?action=login';
     private const DUMMY_HASH = '$2b$10$5K4DgXhuS5A3oAQAs7VGVukB/gZYaDijfN26n8F2sy.8ZK6W7Qete';
 
     private PDO $db;
@@ -25,7 +25,7 @@ class AuthController
             session_set_cookie_params([
                 'lifetime' => 0,
                 'path' => '/',
-                'secure' => !empty($_SERVER['HTTPS']),
+                'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
                 'httponly' => true,
                 'samesite' => 'Lax',
             ]);
