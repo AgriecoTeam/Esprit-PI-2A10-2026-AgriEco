@@ -32,6 +32,13 @@ $navAttrs = static function (string $page, string $extraClass = '') use ($curren
                     </span>
                 </li>
                 <li><a <?= $navAttrs('dashboard') ?> href="<?= BASE_URL ?>/index.php?action=dashboard">Dashboard</a></li>
+                <?php if ($authController->hasRole('agriculteur')): ?>
+                    <li><a <?= $navAttrs('don_suivi') ?> href="<?= BASE_URL ?>/index.php?action=don_suivi">Mes dons</a></li>
+                    <li><a <?= $navAttrs('don_propose') ?> href="<?= BASE_URL ?>/index.php?action=don_propose">Proposer un don</a></li>
+                <?php elseif ($authController->hasRole('association')): ?>
+                    <li><a <?= $navAttrs('don_list') ?> href="<?= BASE_URL ?>/index.php?action=don_list">Dons disponibles</a></li>
+                    <li><a <?= $navAttrs('don_mes_demandes') ?> href="<?= BASE_URL ?>/index.php?action=don_mes_demandes">Mes demandes</a></li>
+                <?php endif; ?>
                 <?php if ($isAdmin): ?>
                     <li><a <?= $navAttrs('admin') ?> href="<?= BASE_URL ?>/index.php?action=admin">Admin Panel</a></li>
                 <?php endif; ?>

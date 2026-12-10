@@ -1,0 +1,24 @@
+USE agrieco;
+
+CREATE TABLE IF NOT EXISTS non_vendu (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    produit VARCHAR(100) NOT NULL,
+    quantite_kg DECIMAL(8,2) NOT NULL,
+    date_limite DATE NOT NULL,
+    image VARCHAR(255) NULL,
+    statut ENUM('disponible', 'epuise', 'expire') NOT NULL DEFAULT 'disponible',
+    id_agriculteur INT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (id_agriculteur) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS demande (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    quantite_kg DECIMAL(8,2) NOT NULL,
+    statut ENUM('en_attente', 'acceptee', 'refusee') NOT NULL DEFAULT 'en_attente',
+    date_demande TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    id_non_vendu INT NOT NULL,
+    id_association INT NOT NULL,
+    FOREIGN KEY (id_non_vendu) REFERENCES non_vendu(id) ON DELETE CASCADE,
+    FOREIGN KEY (id_association) REFERENCES users(id) ON DELETE CASCADE
+);

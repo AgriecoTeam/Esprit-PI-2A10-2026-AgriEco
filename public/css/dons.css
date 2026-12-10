@@ -1,0 +1,75 @@
+/* Module 6 : anti-gaspillage.
+   Les cartes, boutons (.btn), champs (.form-control), tableaux (.table) et alertes
+   viennent du template de l'équipe (assets/css/style.css).
+   Ce fichier n'ajoute que ce qui est propre au module, avec les variables du template. */
+
+.module-dons .card { margin-bottom: 1.5rem; }
+.module-dons .card h2 { margin: 0 0 0.3rem; font-family: var(--font-heading); }
+.module-dons .intro { margin: 0 0 1rem; color: var(--muted); }
+
+/* Formulaires */
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.25rem; }
+.form-grid > div { margin-bottom: 1rem; }
+.invalid-feedback { margin-top: 0.35rem; font-size: 0.88rem; font-weight: 700; color: #8C2C1C; }
+.module-dons input[type=file] {
+  display: block; width: 100%; padding: 0.6rem; border: 1.5px dashed var(--leaf);
+  border-radius: 8px; background: var(--cream); font-family: var(--font-body);
+}
+.module-dons input[type=file]::file-selector-button {
+  border: 0; border-radius: 999px; padding: 0.4rem 0.9rem; margin-right: 0.8rem;
+  background: var(--leaf); color: var(--white); font-weight: 800; cursor: pointer;
+}
+.aide { font-size: 0.8rem; color: var(--muted); margin-top: 0.3rem; }
+.apercu { margin-top: 0.5rem; }
+.apercu img { max-width: 160px; max-height: 120px; border-radius: 10px; border: 1px solid var(--line); object-fit: cover; }
+.actions { display: flex; gap: 0.75rem; align-items: center; margin-top: 0.5rem; flex-wrap: wrap; }
+
+/* Formulaires en ligne (dans les tableaux et la demande groupée) */
+.form-inline { display: flex; gap: 0.5rem; align-items: center; margin: 0; }
+.form-inline input.form-control { width: 90px; padding: 0.45rem 0.6rem; }
+.form-inline select.form-control { width: auto; min-width: 230px; }
+.table form { margin: 0; }
+.table td { vertical-align: middle; }
+.tiret { color: var(--muted); }
+
+/* Miniatures */
+.vignette { width: 52px; height: 52px; border-radius: 10px; object-fit: cover; border: 1px solid var(--line); display: block; }
+.sans-image { display: flex; width: 52px; height: 52px; align-items: center; justify-content: center; border-radius: 10px; background: var(--cream); color: var(--muted); font-size: 0.7rem; text-align: center; }
+
+/* Pastilles de statut */
+.statut { display: inline-block; padding: 0.15rem 0.7rem; border-radius: 999px; font-size: 0.78rem; font-weight: 800; white-space: nowrap; }
+.statut-disponible, .statut-acceptee { background: #e4efe7; color: #276b40; }
+.statut-en_attente { background: #fbf1d4; color: #8a6a12; }
+.statut-epuise, .statut-expire, .statut-refusee { background: #f4dcd7; color: var(--danger); }
+
+/* Demande groupée */
+.bloc-groupe { background: linear-gradient(135deg, #eef3e2, #fbf6e3); border-color: var(--leaf); }
+.bloc-groupe .form-inline { flex-wrap: wrap; align-items: flex-end; }
+.bloc-groupe .form-inline > div { display: flex; flex-direction: column; }
+.bloc-groupe label { margin-bottom: 0.3rem; }
+
+/* Fenêtre de confirmation (créée par confirmation.js) */
+.confirm-fond {
+  position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center;
+  padding: 1rem; background: rgba(20, 35, 26, .55); backdrop-filter: blur(2px);
+  animation: confirm-apparition .15s ease-out;
+}
+.confirm-boite {
+  width: 100%; max-width: 420px; padding: 1.75rem 1.75rem 1.4rem; background: var(--white);
+  border-radius: 16px; text-align: center; box-shadow: var(--shadow-lg); animation: confirm-monte .2s ease-out;
+}
+.confirm-icone {
+  width: 52px; height: 52px; margin: 0 auto 0.75rem; border-radius: 50%; display: flex; align-items: center;
+  justify-content: center; background: #f4dcd7; color: var(--danger); font: 700 26px var(--font-heading);
+}
+.confirm-titre { margin: 0 0 0.5rem; font: 700 1.25rem var(--font-heading); color: var(--forest); }
+.confirm-texte { margin: 0 0 1.4rem; color: var(--muted); line-height: 1.5; }
+.confirm-actions { display: flex; gap: 0.6rem; justify-content: center; }
+.confirm-actions .btn { min-width: 130px; }
+@keyframes confirm-apparition { from { opacity: 0; } to { opacity: 1; } }
+@keyframes confirm-monte { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: none; } }
+
+@media (max-width: 700px) {
+  .form-grid { grid-template-columns: 1fr; }
+  .form-inline { flex-wrap: wrap; }
+}
