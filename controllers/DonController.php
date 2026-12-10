@@ -39,8 +39,8 @@ class DonController
     // 3. Ajouter un don
     public function addNonVendu($nonVendu)
     {
-        $sql = "INSERT INTO non_vendu (produit, quantite_kg, date_limite, statut, id_agriculteur)
-                VALUES (:produit, :quantite_kg, :date_limite, :statut, :id_agriculteur)";
+        $sql = "INSERT INTO non_vendu (produit, quantite_kg, date_limite, statut, id_agriculteur, image)
+                VALUES (:produit, :quantite_kg, :date_limite, :statut, :id_agriculteur, :image)";
         $db = Database::getInstance()->getConnection();
         try {
             $req = $db->prepare($sql);
@@ -49,10 +49,11 @@ class DonController
                 'quantite_kg' => $nonVendu->getQuantiteKg(),
                 'date_limite' => $nonVendu->getDateLimite(),
                 'statut' => $nonVendu->getStatut(),
-                'id_agriculteur' => $nonVendu->getIdAgriculteur()
+                'id_agriculteur' => $nonVendu->getIdAgriculteur(),
+                'image' => $nonVendu->getImage()
             ]);
         } catch (Exception $e) {
-            echo 'Erreur : ' . $e->getMessage();
+            die('Erreur : ' . $e->getMessage());
         }
     }
 
@@ -61,7 +62,7 @@ class DonController
     {
         $sql = "UPDATE non_vendu
                 SET produit = :produit, quantite_kg = :quantite_kg,
-                    date_limite = :date_limite, statut = :statut
+                    date_limite = :date_limite, statut = :statut, image = :image
                 WHERE id = :id";
         $db = Database::getInstance()->getConnection();
         try {
@@ -71,10 +72,11 @@ class DonController
                 'quantite_kg' => $nonVendu->getQuantiteKg(),
                 'date_limite' => $nonVendu->getDateLimite(),
                 'statut' => $nonVendu->getStatut(),
+                'image' => $nonVendu->getImage(),
                 'id' => $id
             ]);
         } catch (Exception $e) {
-            echo 'Erreur : ' . $e->getMessage();
+            die('Erreur : ' . $e->getMessage());
         }
     }
 
@@ -87,7 +89,7 @@ class DonController
             $req = $db->prepare($sql);
             $req->execute(['id' => $id]);
         } catch (Exception $e) {
-            echo 'Erreur : ' . $e->getMessage();
+            die('Erreur : ' . $e->getMessage());
         }
     }
 
@@ -123,7 +125,7 @@ class DonController
                 'id_association' => $demande->getIdAssociation()
             ]);
         } catch (Exception $e) {
-            echo 'Erreur : ' . $e->getMessage();
+            die('Erreur : ' . $e->getMessage());
         }
     }
 
@@ -136,7 +138,7 @@ class DonController
             $req = $db->prepare($sql);
             $req->execute(['id' => $id]);
         } catch (Exception $e) {
-            echo 'Erreur : ' . $e->getMessage();
+            die('Erreur : ' . $e->getMessage());
         }
     }
 
@@ -164,6 +166,7 @@ class DonController
                 FROM non_vendu
                 JOIN users ON non_vendu.id_agriculteur = users.id
                 WHERE non_vendu.statut = 'disponible' AND non_vendu.quantite_kg > 0
+                  AND non_vendu.date_limite >= CURDATE()
                 ORDER BY non_vendu.date_limite ASC";
         $db = Database::getInstance()->getConnection();
         try {
@@ -245,7 +248,8 @@ class DonController
           ->nombrePositif('quantite_kg', 'La quantité');
         $erreurs = $v->getErreurs();
 
-        if (!$don || $don['statut'] !== 'disponible') {
+        if (!$don || $don['statut'] !== 'disponible'
+            || $don['date_limite'] < date('Y-m-d')) {
             $erreurs['id_non_vendu'] = "Ce don n'est plus disponible.";
         } elseif (!isset($erreurs['quantite_kg'])) {
             $quantite = (float) str_replace(',', '.', $donnees['quantite_kg']);
@@ -267,6 +271,7 @@ class DonController
         $sql2 = "UPDATE demande SET statut = 'acceptee' WHERE id = :id";
         $db = Database::getInstance()->getConnection();
         try {
+            $db->beginTransaction();
             $req = $db->prepare($sql);
             $req->execute([
                 'reste' => max($reste, 0),
@@ -275,8 +280,10 @@ class DonController
             ]);
             $req = $db->prepare($sql2);
             $req->execute(['id' => $demande['id']]);
+            $db->commit();
         } catch (Exception $e) {
-            echo 'Erreur : ' . $e->getMessage();
+            $db->rollBack();
+            die('Erreur : ' . $e->getMessage());
         }
     }
 
@@ -289,9 +296,183 @@ class DonController
             $req = $db->prepare($sql);
             $req->execute(['id' => $id]);
         } catch (Exception $e) {
-            echo 'Erreur : ' . $e->getMessage();
+            die('Erreur : ' . $e->getMessage());
         }
     }
 
-    
+    // ---------------------------------------------------------------- Image du produit
+
+    // 18. L'image envoyée est-elle correcte ? '' si tout va bien (ou si aucune image), sinon le message
+    public function controlerImage($champ)
+    {
+        $fichier = $_FILES[$champ] ?? null;
+
+        if ($fichier === null || $fichier['error'] === UPLOAD_ERR_NO_FILE) {
+            return '';
+        }
+        if ($fichier['error'] !== UPLOAD_ERR_OK) {
+            return "L'envoi de l'image a échoué, veuillez réessayer.";
+        }
+        if ($fichier['size'] > 2 * 1024 * 1024) {
+            return "L'image ne doit pas dépasser 2 Mo.";
+        }
+        // le vrai type est lu dans le contenu du fichier, pas dans son nom
+        $finfo = new finfo(FILEINFO_MIME_TYPE);
+        if (!in_array($finfo->file($fichier['tmp_name']), ['image/jpeg', 'image/png'], true)) {
+            return "L'image doit être au format JPG ou PNG.";
+        }
+        return '';
+    }
+
+    // 19. Range l'image dans public/uploads sous un nom aléatoire ; renvoie ce nom (null si pas d'image)
+    public function enregistrerImage($champ)
+    {
+        $fichier = $_FILES[$champ] ?? null;
+
+        if ($fichier === null || $fichier['error'] !== UPLOAD_ERR_OK) {
+            return null;
+        }
+        $finfo = new finfo(FILEINFO_MIME_TYPE);
+        $extension = $finfo->file($fichier['tmp_name']) === 'image/png' ? 'png' : 'jpg';
+        $nom = bin2hex(random_bytes(8)) . '.' . $extension;
+        $dossier = __DIR__ . '/../public/uploads/';
+
+        if (!is_dir($dossier)) {
+            mkdir($dossier, 0755, true);
+        }
+        move_uploaded_file($fichier['tmp_name'], $dossier . $nom);
+        return $nom;
+    }
+
+    // 20. Supprime l'ancienne image quand on la remplace
+    public function supprimerImage($nom)
+    {
+        if ($nom) {
+            $chemin = __DIR__ . '/../public/uploads/' . basename($nom);
+            if (is_file($chemin)) {
+                unlink($chemin);
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- Demande groupée (plusieurs agriculteurs)
+
+    // 21. Les produits disponibles avec le stock total (liste du menu déroulant)
+    public function produitsDisponibles()
+    {
+        $sql = "SELECT LOWER(produit) AS produit, SUM(quantite_kg) AS total
+                FROM non_vendu
+                WHERE statut = 'disponible' AND quantite_kg > 0 AND date_limite >= CURDATE()
+                GROUP BY LOWER(produit)
+                ORDER BY produit ASC";
+        $db = Database::getInstance()->getConnection();
+        try {
+            $liste = $db->query($sql);
+            return $liste->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Exception $e) {
+            die('Erreur : ' . $e->getMessage());
+        }
+    }
+
+    // 22. Les dons d'un produit qui peuvent servir, du plus urgent (date limite proche) au moins urgent.
+    //     On écarte les dons pour lesquels cette association a déjà une demande en attente.
+    public function donsPourRepartition($produit, $idAssociation)
+    {
+        $sql = "SELECT non_vendu.*, users.name AS agriculteur
+                FROM non_vendu
+                JOIN users ON non_vendu.id_agriculteur = users.id
+                WHERE LOWER(non_vendu.produit) = LOWER(:produit)
+                  AND non_vendu.statut = 'disponible'
+                  AND non_vendu.quantite_kg > 0
+                  AND non_vendu.date_limite >= CURDATE()
+                  AND non_vendu.id NOT IN (SELECT id_non_vendu FROM demande
+                                           WHERE id_association = :asso AND statut = 'en_attente')
+                ORDER BY non_vendu.date_limite ASC, non_vendu.quantite_kg DESC";
+        $db = Database::getInstance()->getConnection();
+        try {
+            $req = $db->prepare($sql);
+            $req->execute(['produit' => $produit, 'asso' => $idAssociation]);
+            return $req->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Exception $e) {
+            die('Erreur : ' . $e->getMessage());
+        }
+    }
+
+    // 23. Contrôle du formulaire « demander une quantité d'un produit »
+    public function validerDemandeGroupee($donnees)
+    {
+        $v = new Validator($donnees);
+        $v->requis('produit', 'Le produit')
+          ->longueur('produit', 2, 100, 'Le produit');
+        $v->requis('quantite_kg', 'La quantité')
+          ->nombrePositif('quantite_kg', 'La quantité');
+        return $v->getErreurs();
+    }
+
+    // 24. L'ALGORITHME : répartit la quantité demandée sur plusieurs dons (aucun accès à la base ici).
+    //     On parcourt les dons dans l'ordre reçu (le plus urgent d'abord) et on prend, à chaque don,
+    //     le plus petit des deux : ce qu'il reste à trouver, ou le stock du don.
+    //     Renvoie les parts prises et le manque (0 si la demande est entièrement couverte).
+    public function repartir($dons, $quantiteDemandee)
+    {
+        $reste = round((float) $quantiteDemandee, 2);
+        $parts = [];
+
+        foreach ($dons as $don) {
+            if ($reste <= 0) {
+                break;
+            }
+            $prise = min($reste, (float) $don['quantite_kg']);
+            $parts[] = [
+                'id_non_vendu' => $don['id'],
+                'agriculteur' => $don['agriculteur'],
+                'quantite_kg' => $prise
+            ];
+            $reste = round($reste - $prise, 2);
+        }
+        return ['parts' => $parts, 'manque' => $reste];
+    }
+
+    // 25. Enregistre toutes les parts, ou aucune : une transaction évite une demande à moitié créée
+    public function creerDemandesGroupees($parts, $idAssociation)
+    {
+        $sql = "INSERT INTO demande (quantite_kg, statut, id_non_vendu, id_association)
+                VALUES (:quantite_kg, 'en_attente', :id_non_vendu, :id_association)";
+        $db = Database::getInstance()->getConnection();
+        try {
+            $db->beginTransaction();
+            $req = $db->prepare($sql);
+            foreach ($parts as $part) {
+                $req->execute([
+                    'quantite_kg' => $part['quantite_kg'],
+                    'id_non_vendu' => $part['id_non_vendu'],
+                    'id_association' => $idAssociation
+                ]);
+            }
+            $db->commit();
+        } catch (Exception $e) {
+            $db->rollBack();
+            die('Erreur : ' . $e->getMessage());
+        }
+    }
+
+    // 26. Les demandes envoyées par UNE association, avec le produit et l'agriculteur (double jointure)
+    public function listeDemandesAssociation($idAssociation)
+    {
+        $sql = "SELECT demande.*, non_vendu.produit, non_vendu.date_limite,
+                       users.name AS agriculteur
+                FROM demande
+                JOIN non_vendu ON demande.id_non_vendu = non_vendu.id
+                JOIN users ON non_vendu.id_agriculteur = users.id
+                WHERE demande.id_association = :id
+                ORDER BY demande.date_demande DESC";
+        $db = Database::getInstance()->getConnection();
+        try {
+            $req = $db->prepare($sql);
+            $req->execute(['id' => $idAssociation]);
+            return $req->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Exception $e) {
+            die('Erreur : ' . $e->getMessage());
+        }
+    }
 }

@@ -250,6 +250,7 @@ switch ($action) {
     case 'don_list':
 
         $dons = $donController->listeDonsDisponibles();
+        $produits = $donController->produitsDisponibles();
         $csrfToken = getCsrfToken();
 
         require __DIR__ . '/views/dons/don_list.php';
@@ -262,6 +263,10 @@ switch ($action) {
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $erreurs = $donController->validerNonVendu($_POST);
+            $erreurImage = $donController->controlerImage('image');
+            if ($erreurImage !== '') {
+                $erreurs['image'] = $erreurImage;
+            }
             $old = $_POST;
 
             if (empty($erreurs)) {
@@ -271,7 +276,8 @@ switch ($action) {
                     (float) str_replace(',', '.', $_POST['quantite_kg']),
                     trim($_POST['date_limite']),
                     'disponible',
-                    (int) $_SESSION['user_id']
+                    (int) $_SESSION['user_id'],
+                    $donController->enregistrerImage('image')
                 );
 
                 $donController->addNonVendu($nonVendu);
@@ -308,6 +314,7 @@ switch ($action) {
                 null,
                 (float) str_replace(',', '.', $_POST['quantite_kg']),
                 'en_attente',
+                '',
                 $idDon,
                 $idAssociation
             );
@@ -319,6 +326,69 @@ switch ($action) {
 
         header('Location: index.php?action=don_list');
         exit;
+
+    case 'don_demande_groupee':
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: index.php?action=don_list');
+            exit;
+        }
+
+        $idAssociation = (int) $_SESSION['user_id'];
+        $erreurs = $donController->validerDemandeGroupee($_POST);
+
+        if (empty($erreurs)) {
+            $produit = trim($_POST['produit']);
+            $quantite = (float) str_replace(',', '.', $_POST['quantite_kg']);
+
+            $dons = $donController->donsPourRepartition($produit, $idAssociation);
+            $resultat = $donController->repartir($dons, $quantite);
+
+            if (empty($resultat['parts'])) {
+                $_SESSION['message'] = 'Aucun don disponible pour « ' . $produit . ' » (ou vous avez déjà une demande en attente sur ces dons).';
+            } else {
+                $donController->creerDemandesGroupees($resultat['parts'], $idAssociation);
+
+                $details = [];
+                foreach ($resultat['parts'] as $part) {
+                    $details[] = $part['quantite_kg'] . ' kg chez ' . $part['agriculteur'];
+                }
+                $_SESSION['message'] = 'Demande envoyée : ' . implode(', ', $details) . '.';
+
+                if ($resultat['manque'] > 0) {
+                    $_SESSION['message'] .= ' Il manque ' . $resultat['manque'] . ' kg : pas assez de stock disponible.';
+                }
+            }
+        } else {
+            $_SESSION['message'] = implode(' ', $erreurs);
+        }
+
+        header('Location: index.php?action=don_list');
+        exit;
+
+    case 'don_mes_demandes':     // association : suivre ses demandes, annuler une demande en attente
+
+        $idAssociation = (int) $_SESSION['user_id'];
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $demande = $donController->getDemande((int) ($_POST['id_demande'] ?? 0));
+
+            // règle : seulement MA demande, et seulement si elle est encore en attente
+            if (!$demande || (int) $demande['id_association'] !== $idAssociation
+                || $demande['statut'] !== 'en_attente') {
+                $_SESSION['message'] = 'Cette demande ne peut pas être annulée.';
+            } else {
+                $donController->deleteDemande($demande['id']);
+                $_SESSION['message'] = 'Votre demande a été annulée.';
+            }
+            header('Location: index.php?action=don_mes_demandes');
+            exit;
+        }
+
+        $mesDemandes = $donController->listeDemandesAssociation($idAssociation);
+        $csrfToken = getCsrfToken();
+        require __DIR__ . '/views/dons/don_mes_demandes.php';
+        break;
 
     case 'don_suivi':
 
@@ -376,11 +446,23 @@ switch ($action) {
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $erreurs = $donController->validerNonVendu($_POST);
+            $erreurImage = $donController->controlerImage('image');
+            if ($erreurImage !== '') {
+                $erreurs['image'] = $erreurImage;
+            }
             $old = array_merge($don, $_POST);
 
             if (empty($erreurs)) {
                 $quantite = (float) str_replace(',', '.', $_POST['quantite_kg']);
                 $statut = ($quantite <= 0) ? 'epuise' : 'disponible';
+
+                // nouvelle image : on la range et on supprime l'ancienne ; sinon on garde l'ancienne
+                $image = $don['image'];
+                $nouvelleImage = $donController->enregistrerImage('image');
+                if ($nouvelleImage !== null) {
+                    $donController->supprimerImage($image);
+                    $image = $nouvelleImage;
+                }
 
                 $nonVendu = new NonVenduModel(
                     $id,
@@ -388,7 +470,8 @@ switch ($action) {
                     $quantite,
                     trim($_POST['date_limite']),
                     $statut,
-                    $idAgriculteur
+                    $idAgriculteur,
+                    $image
                 );
 
                 $donController->updateNonVendu($nonVendu, $id);
@@ -423,6 +506,22 @@ switch ($action) {
         if ($id > 0) {
             $donController->deleteNonVendu($id);
             $_SESSION['message'] = 'Don supprimé avec succès.';
+        }
+
+        header('Location: index.php?action=admin_dons');
+        exit;
+
+    case 'admin_demande_delete':
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: index.php?action=admin_dons');
+            exit;
+        }
+
+        $id = (int) ($_POST['id'] ?? 0);
+        if ($id > 0) {
+            $donController->deleteDemande($id);
+            $_SESSION['message'] = 'Demande supprimée avec succès.';
         }
 
         header('Location: index.php?action=admin_dons');

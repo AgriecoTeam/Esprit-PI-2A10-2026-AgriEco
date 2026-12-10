@@ -70,6 +70,7 @@ return [
         ],
         'association' => [
             ['Dons disponibles', 'don_list'],
+            ['Mes demandes', 'don_mes_demandes'],
             ['Mon espace', 'dashboard']
         ],
         'admin' => [
