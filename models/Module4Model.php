@@ -13,9 +13,6 @@ class Module4Model
         $this->db = Database::getConnexion();
     }
 
-    // =========================================================
-    // PARCELLES (Compatibilité douce avec le module de Leith)
-    // =========================================================
     public function listAvailableParcelles(?int $farmerId = null): array
     {
         try {
@@ -71,9 +68,6 @@ class Module4Model
         }
     }
 
-    // =========================================================
-    // ENTITÉ 1 : TRAITEMENT PRODUIT (Méthodes de culture)
-    // =========================================================
     public function listMethodes(?int $farmerId = null): array
     {
         $sql = "SELECT t.*, u.username AS agriculteur
@@ -156,9 +150,7 @@ class Module4Model
         return $stmt->rowCount() > 0;
     }
 
-    // =========================================================
-    // ENTITÉ 2 : PRODUIT CHIMIQUE (Catalogue + Déclarations + Score Éco)
-    // =========================================================
+   
     public function listProducts(bool $activeOnly = false): array
     {
         $sql = "SELECT * FROM produit_chimique";
