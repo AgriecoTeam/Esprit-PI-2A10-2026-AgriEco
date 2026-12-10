@@ -1,0 +1,1 @@
+ALTER TABLE non_vendu ADD COLUMN IF NOT EXISTS image VARCHAR(255) NULL AFTER date_limite;

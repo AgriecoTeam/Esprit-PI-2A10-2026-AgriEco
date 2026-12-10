@@ -5,6 +5,7 @@ CREATE TABLE non_vendu (
     produit VARCHAR(100) NOT NULL,
     quantite_kg DECIMAL(8,2) NOT NULL,
     date_limite DATE NOT NULL,
+    image VARCHAR(255) NULL,
     statut ENUM('disponible', 'epuise', 'expire') NOT NULL DEFAULT 'disponible',
     id_agriculteur INT NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
