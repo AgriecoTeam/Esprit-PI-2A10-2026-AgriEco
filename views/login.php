@@ -1,7 +1,11 @@
-
 <?php
 
-require_once __DIR__ . '/../config/csrf.php';
+/*
+ * Login page.
+ * Variables from AuthController::login(): $error (string), $mail (string), $csrfToken.
+ */
+
+require_once __DIR__ . '/partials/helpers.php';
 
 $error = $error ?? '';
 $mail = $mail ?? '';
@@ -9,53 +13,62 @@ $mail = $mail ?? '';
 ob_start();
 
 ?>
+<section class="auth-wrapper">
+    <div class="card auth-card">
+        <h1>Log in to AgriEco</h1>
+        <p class="text-center text-muted">Access your account to buy and sell directly, without intermediaries.</p>
 
-<div class="container">
+        <?php if ($error !== ''): ?>
+            <div class="alert alert-error" role="alert">
+                <?= e($error) ?>
+            </div>
+        <?php endif; ?>
 
-    <h1>Welcome Back</h1>
+        <form method="post" action="index.php?action=login" id="loginForm" class="js-validate" novalidate>
+            <?= csrfField() ?>
 
-    <p class="description">Login to your Agrieco account</p>
+            <div class="form-group">
+                <label for="mail">Email address</label>
+                <input
+                    type="email"
+                    id="mail"
+                    name="mail"
+                    class="form-control<?= $error !== '' ? ' is-invalid' : '' ?>"
+                    data-label="Email"
+                    data-validate="requis|email"
+                    value="<?= e($mail) ?>"
+                    maxlength="150"
+                    autocomplete="email"
+                    autofocus
+                >
+            </div>
 
-    <?php if (!empty($error)): ?>
-        <p class="error"><?php echo e($error); ?></p>
-    <?php endif; ?>
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input
+                    type="password"
+                    id="password"
+                    name="password"
+                    class="form-control<?= $error !== '' ? ' is-invalid' : '' ?>"
+                    data-label="Password"
+                    data-validate="requis"
+                    autocomplete="current-password"
+                >
+            </div>
 
-    <form action="index.php?action=login" method="POST">
+            <button type="submit" class="btn btn-primary btn-block">Log in</button>
+        </form>
 
-        <?php echo csrfField(); ?>
-
-        <label for="mail">Email</label>
-        <input
-            type="email"
-            id="mail"
-            name="mail"
-            value="<?php echo e($mail); ?>"
-            required
-        >
-
-        <label for="password">Password</label>
-        <input
-            type="password"
-            id="password"
-            name="password"
-            required
-        >
-
-        <button type="submit">Login</button>
-
-    </form>
-
-    <div class="links">
-        Don't have an account?
-        <a href="index.php?action=register">Register</a>
+        <p class="auth-footer">
+            New to AgriEco?
+            <a href="index.php?action=register">Create an account</a>
+        </p>
     </div>
-
-</div>
-
+</section>
 <?php
 
 $content = ob_get_clean();
 $title = 'Login';
+$extraScripts = ['assets/js/validation.js'];
 
 require __DIR__ . '/layout.php';
-

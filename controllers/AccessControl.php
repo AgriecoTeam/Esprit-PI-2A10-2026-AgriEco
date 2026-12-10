@@ -116,54 +116,23 @@ final class AccessControl
             return;
         }
 
-        $sql = "SELECT role, user_type FROM users WHERE id = :id LIMIT 1";
-
-        $stmt = $db->prepare($sql);
+        $stmt = $db->prepare(
+            "SELECT role FROM users WHERE id = :id LIMIT 1"
+        );
 
         $stmt->execute([
             'id' => (int) $_SESSION['user_id']
         ]);
 
-        $user = $stmt->fetch(PDO::FETCH_ASSOC);
+        $role = $stmt->fetchColumn();
 
-        if (!$user) {
+        if ($role === false || !in_array($role, self::config()['roles'], true)) {
             $_SESSION = [];
             session_regenerate_id(true);
             return;
         }
 
-        if ($user['role'] === 'admin') {
-            $_SESSION['role'] = 'admin';
-        }
-
-        elseif ($user['role'] === 'user') {
-
-            if ($user['user_type'] === 'farmer') {
-                $_SESSION['role'] = 'agriculteur';
-            }
-
-            elseif ($user['user_type'] === 'client') {
-                $_SESSION['role'] = 'client';
-            }
-
-            elseif ($user['user_type'] === 'association') {
-                $_SESSION['role'] = 'association';
-            }
-
-            else {
-                $_SESSION = [];
-                session_regenerate_id(true);
-                return;
-            }
-        }
-
-        else {
-            $_SESSION = [];
-            session_regenerate_id(true);
-            return;
-        }
-
-        $_SESSION['mail'] = $_SESSION['mail'] ?? '';
+        $_SESSION['role'] = $role;
     }
 
     public static function menu(): array
