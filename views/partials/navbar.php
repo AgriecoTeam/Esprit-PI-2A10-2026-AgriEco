@@ -24,17 +24,29 @@ $navAttrs = static function (string $page, string $extraClass = '') use ($curren
             <span></span>
         </label>
         <ul class="nav-menu">
+            <li><a <?= $navAttrs('feed') ?> href="<?= BASE_URL ?>/index.php?action=feed">Feed</a></li>
+            <li><a <?= $navAttrs('groups') ?> href="<?= BASE_URL ?>/index.php?action=groups">Groups</a></li>
             <?php if ($isLoggedIn): ?>
+                <li><a <?= $navAttrs('chat') ?> href="<?= BASE_URL ?>/index.php?action=chat">Messages</a></li>
+                <li><a <?= $navAttrs('profile') ?> href="<?= BASE_URL ?>/index.php?action=profile&amp;id=<?= (int) ($_SESSION['user_id'] ?? 0) ?>">Profile</a></li>
+                <li><a <?= $navAttrs('dashboard') ?> href="<?= BASE_URL ?>/index.php?action=dashboard">Dashboard</a></li>
+                <?php if ($isAdmin): ?>
+                    <li><a <?= $navAttrs('admin') ?> href="<?= BASE_URL ?>/index.php?action=admin">Admin</a></li>
+                    <li><a <?= $navAttrs('moderation') ?> href="<?= BASE_URL ?>/index.php?action=admin_moderation">Moderation</a></li>
+                    <li><a <?= $navAttrs('reports') ?> href="<?= BASE_URL ?>/index.php?action=admin_reports">Reports</a></li>
+                <?php else: ?>
+                    <li>
+                        <button type="button" class="nav-link nav-report-btn js-open-report-modal" title="Report a problem" aria-label="Report a problem">
+                            <span class="report-bang">!</span> Report
+                        </button>
+                    </li>
+                <?php endif; ?>
                 <li>
                     <span class="nav-user">
                         <?= htmlspecialchars($navUsername, ENT_QUOTES, 'UTF-8') ?>
                         <span class="badge badge-role-<?= htmlspecialchars($navRole, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($navRole, ENT_QUOTES, 'UTF-8') ?></span>
                     </span>
                 </li>
-                <li><a <?= $navAttrs('dashboard') ?> href="<?= BASE_URL ?>/index.php?action=dashboard">Dashboard</a></li>
-                <?php if ($isAdmin): ?>
-                    <li><a <?= $navAttrs('admin') ?> href="<?= BASE_URL ?>/index.php?action=admin">Admin Panel</a></li>
-                <?php endif; ?>
                 <li>
                     <form method="post" action="<?= BASE_URL ?>/index.php?action=logout">
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">

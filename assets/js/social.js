@@ -1,0 +1,569 @@
+(function () {
+    'use strict';
+
+    const REACTIONS = {
+        like: { emoji: '👍', label: 'Like' },
+        love: { emoji: '❤️', label: 'Love' },
+        haha: { emoji: '😂', label: 'Haha' },
+        wow: { emoji: '😮', label: 'Wow' },
+        sad: { emoji: '😢', label: 'Sad' },
+        angry: { emoji: '😡', label: 'Angry' }
+    };
+
+    function showToast(message) {
+        let toast = document.getElementById('agrieco-toast');
+        if (!toast) {
+            toast = document.createElement('div');
+            toast.id = 'agrieco-toast';
+            toast.className = 'agri-toast';
+            document.body.appendChild(toast);
+        }
+        toast.textContent = message;
+        toast.classList.add('visible');
+        clearTimeout(toast._timer);
+        toast._timer = setTimeout(function () {
+            toast.classList.remove('visible');
+        }, 3200);
+    }
+
+    function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = String(str);
+        return div.innerHTML;
+    }
+
+    // Composer: Emoji, GIF, Media Preview
+    const composerTextarea = document.getElementById('composer-textarea');
+    const emojiTray = document.getElementById('composer-emoji-tray');
+    const gifTray = document.getElementById('composer-gif-tray');
+    const toggleEmojiBtn = document.getElementById('toggle-emoji-picker');
+    const toggleGifBtn = document.getElementById('toggle-gif-picker');
+    const mediaInput = document.getElementById('composer-media-input');
+    const selectedGifInput = document.getElementById('composer-selected-gif');
+    const previewBox = document.getElementById('composer-preview');
+    const previewImg = document.getElementById('composer-preview-img');
+    const clearMediaBtn = document.getElementById('composer-clear-media');
+
+    if (toggleEmojiBtn && emojiTray) {
+        toggleEmojiBtn.addEventListener('click', function () {
+            emojiTray.classList.toggle('hidden');
+            if (gifTray) gifTray.classList.add('hidden');
+        });
+    }
+    if (toggleGifBtn && gifTray) {
+        toggleGifBtn.addEventListener('click', function () {
+            gifTray.classList.toggle('hidden');
+            if (emojiTray) emojiTray.classList.add('hidden');
+        });
+    }
+    document.querySelectorAll('.js-insert-emoji').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            if (!composerTextarea) return;
+            const emoji = btn.getAttribute('data-emoji') || '';
+            const start = composerTextarea.selectionStart || 0;
+            const end = composerTextarea.selectionEnd || 0;
+            const val = composerTextarea.value;
+            composerTextarea.value = val.slice(0, start) + emoji + val.slice(end);
+            composerTextarea.focus();
+            composerTextarea.selectionStart = composerTextarea.selectionEnd = start + emoji.length;
+        });
+    });
+    document.querySelectorAll('.js-select-gif').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            if (!selectedGifInput || !previewBox || !previewImg) return;
+            if (mediaInput) mediaInput.value = '';
+            selectedGifInput.value = btn.getAttribute('data-gif') || '';
+            previewImg.src = btn.getAttribute('data-gif-url') || '';
+            previewBox.classList.remove('hidden');
+            if (gifTray) gifTray.classList.add('hidden');
+        });
+    });
+    if (mediaInput && previewBox && previewImg) {
+        mediaInput.addEventListener('change', function () {
+            const file = mediaInput.files && mediaInput.files[0];
+            if (!file) return;
+            if (selectedGifInput) selectedGifInput.value = '';
+            previewImg.src = URL.createObjectURL(file);
+            previewBox.classList.remove('hidden');
+        });
+    }
+    if (clearMediaBtn && previewBox && previewImg) {
+        clearMediaBtn.addEventListener('click', function () {
+            if (mediaInput) mediaInput.value = '';
+            if (selectedGifInput) selectedGifInput.value = '';
+            previewImg.src = '';
+            previewBox.classList.add('hidden');
+        });
+    }
+
+    // Reactions: AJAX toggle
+    document.querySelectorAll('.js-react-form').forEach(function (form) {
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            const postId = form.getAttribute('data-post-id');
+            const fd = new FormData(form);
+            fetch(form.action, {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                body: fd
+            })
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                if (data.redirect) {
+                    window.location.href = data.redirect;
+                    return;
+                }
+                if (!data.success) return;
+                const totalEl = document.querySelector('.js-reaction-total[data-post-id="' + postId + '"]');
+                if (totalEl) totalEl.textContent = String(data.total_reactions);
+                const emojiEl = document.querySelector('.js-user-reaction-emoji[data-post-id="' + postId + '"]');
+                const labelEl = document.querySelector('.js-user-reaction-label[data-post-id="' + postId + '"]');
+                const trigger = document.querySelector('.js-reaction-trigger[data-post-id="' + postId + '"]');
+                const rType = data.user_reaction;
+                if (rType && REACTIONS[rType]) {
+                    if (emojiEl) emojiEl.textContent = REACTIONS[rType].emoji;
+                    if (labelEl) labelEl.textContent = REACTIONS[rType].label;
+                    if (trigger) trigger.classList.add('is-reacted');
+                } else {
+                    if (emojiEl) emojiEl.textContent = '👍';
+                    if (labelEl) labelEl.textContent = 'React';
+                    if (trigger) trigger.classList.remove('is-reacted');
+                }
+            })
+            .catch(function () { form.submit(); });
+        });
+    });
+
+    // Reactors drawer
+    document.querySelectorAll('.js-open-reactors').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const drawer = document.getElementById('reactors-' + btn.getAttribute('data-post-id'));
+            if (drawer) drawer.classList.toggle('hidden');
+        });
+    });
+    document.querySelectorAll('.js-close-reactors').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const drawer = document.getElementById('reactors-' + btn.getAttribute('data-post-id'));
+            if (drawer) drawer.classList.add('hidden');
+        });
+    });
+
+    // Comments: focus, edit toggle, masked comments toggle, AJAX add
+    document.querySelectorAll('.js-focus-comment').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const input = document.getElementById('comment-input-' + btn.getAttribute('data-post-id'));
+            if (input) input.focus();
+        });
+    });
+
+    document.querySelectorAll('.js-edit-comment-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const cid = btn.getAttribute('data-comment-id');
+            const txt = document.getElementById('comment-text-' + cid);
+            const frm = document.getElementById('comment-edit-form-' + cid);
+            if (txt) txt.classList.add('hidden');
+            if (frm) frm.classList.remove('hidden');
+        });
+    });
+    document.querySelectorAll('.js-cancel-edit-comment').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const cid = btn.getAttribute('data-comment-id');
+            const txt = document.getElementById('comment-text-' + cid);
+            const frm = document.getElementById('comment-edit-form-' + cid);
+            if (frm) frm.classList.add('hidden');
+            if (txt) txt.classList.remove('hidden');
+        });
+    });
+
+    document.querySelectorAll('.js-toggle-masked').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const pid = btn.getAttribute('data-post-id');
+            const list = document.getElementById('masked-comments-' + pid);
+            if (list) list.classList.toggle('hidden');
+        });
+    });
+
+    document.querySelectorAll('.js-comment-form').forEach(function (form) {
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            const postId = form.getAttribute('data-post-id');
+            const input = document.getElementById('comment-input-' + postId);
+            const fd = new FormData(form);
+            fetch(form.action, {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                body: fd
+            })
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                if (data.redirect) {
+                    window.location.href = data.redirect;
+                    return;
+                }
+                if (!data.success) {
+                    showToast('Could not post comment.');
+                    return;
+                }
+                if (input) input.value = '';
+                if (data.moderation_status === 'pending') {
+                    showToast('Comment sent for moderator review.');
+                    return;
+                }
+                if (data.is_masked) {
+                    showToast('Your comment contained prohibited words and was placed in masked comments.');
+                    setTimeout(function () { window.location.reload(); }, 900);
+                    return;
+                }
+                const list = document.getElementById('comments-list-' + postId);
+                if (list) {
+                    const item = document.createElement('div');
+                    item.className = 'comment-item';
+                    const name = escapeHtml(data.author_name || 'User');
+                    const initial = escapeHtml((data.author_name || 'U').charAt(0).toUpperCase());
+                    item.innerHTML =
+                        '<span class="avatar avatar-sm avatar-fallback">' + initial + '</span>' +
+                        '<div class="comment-bubble">' +
+                        '<div class="comment-meta"><strong>' + name + '</strong><span class="comment-time">Just now</span></div>' +
+                        '<p class="comment-text">' + escapeHtml(data.display_content || '') + '</p>' +
+                        '</div>';
+                    list.appendChild(item);
+                }
+                const countEl = document.querySelector('.js-comment-count[data-post-id="' + postId + '"]');
+                if (countEl) {
+                    const num = parseInt(countEl.textContent, 10) || 0;
+                    const next = num + 1;
+                    countEl.textContent = next + (next === 1 ? ' comment' : ' comments');
+                }
+            })
+            .catch(function () { form.submit(); });
+        });
+    });
+
+    // Share Confirmation Modal
+    const shareModal = document.getElementById('share-confirm-modal');
+    const shareForm = document.getElementById('share-confirm-form');
+    const sharePostIdInput = document.getElementById('share-modal-post-id');
+
+    document.querySelectorAll('.js-open-share-modal').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            if (!shareModal || !sharePostIdInput) return;
+            sharePostIdInput.value = btn.getAttribute('data-post-id') || '';
+            shareModal.classList.remove('hidden');
+        });
+    });
+    document.querySelectorAll('.js-close-share-modal').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            if (shareModal) shareModal.classList.add('hidden');
+        });
+    });
+
+    if (shareForm) {
+        shareForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+            const postId = sharePostIdInput ? sharePostIdInput.value : '';
+            const fd = new FormData(shareForm);
+            fetch(shareForm.action, {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                body: fd
+            })
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                if (shareModal) shareModal.classList.add('hidden');
+                if (data.redirect) {
+                    window.location.href = data.redirect;
+                    return;
+                }
+                if (!data.success) {
+                    showToast('Could not share post.');
+                    return;
+                }
+                const countEl = document.querySelector('.js-share-count[data-post-id="' + postId + '"]');
+                if (countEl) {
+                    const n = data.share_count;
+                    countEl.textContent = n + (n === 1 ? ' share' : ' shares');
+                }
+                if (data.visibility === 'private') {
+                    showToast('Saved as a private share on your profile.');
+                } else {
+                    const fullUrl = window.location.origin + (data.share_url || '');
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(fullUrl).catch(function () {});
+                    }
+                    showToast('Post shared publicly & link copied!');
+                }
+            })
+            .catch(function () { shareForm.submit(); });
+        });
+    }
+
+    // Report a Problem Modal
+    const reportModal = document.getElementById('report-problem-modal');
+    document.querySelectorAll('.js-open-report-modal').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            if (reportModal) reportModal.classList.remove('hidden');
+        });
+    });
+    document.querySelectorAll('.js-close-report-modal').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            if (reportModal) reportModal.classList.add('hidden');
+        });
+    });
+
+    // Dedicated Chat Page polling
+    const chatMessages = document.getElementById('chat-messages');
+    const chatForm = document.getElementById('chat-send-form');
+    const chatInput = document.getElementById('chat-message-input');
+    if (chatMessages) {
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+        const convId = chatMessages.getAttribute('data-conversation-id');
+        const currentUserId = parseInt(chatMessages.getAttribute('data-current-user-id') || '0', 10);
+
+        function renderPageMessages(messages) {
+            if (!Array.isArray(messages)) return;
+            const atBottom = chatMessages.scrollHeight - chatMessages.scrollTop - chatMessages.clientHeight < 60;
+            chatMessages.innerHTML = messages.map(function (m) {
+                const isMine = parseInt(m.sender_id, 10) === currentUserId;
+                const isDel = parseInt(m.is_deleted || '0', 10) === 1;
+                const sName = escapeHtml(m.full_name || m.username || 'User');
+                const initial = escapeHtml((m.full_name || m.username || 'U').charAt(0).toUpperCase());
+                const avatarHtml = isMine ? '' : '<span class="avatar avatar-sm avatar-fallback">' + initial + '</span>';
+                const body = isDel ? '<em>' + escapeHtml(m.content) + '</em>' : escapeHtml(m.content).replace(/\n/g, '<br>');
+                return '<div class="chat-bubble-row' + (isMine ? ' mine' : '') + '">' +
+                    avatarHtml +
+                    '<div class="chat-bubble' + (isDel ? ' chat-bubble-deleted' : '') + '">' +
+                    '<div class="chat-bubble-sender">' + sName + ' · ' + escapeHtml(m.created_at) + '</div>' +
+                    '<p class="mb-0">' + body + '</p>' +
+                    '</div></div>';
+            }).join('');
+            if (atBottom) chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        if (chatForm && chatInput) {
+            chatForm.addEventListener('submit', function (e) {
+                e.preventDefault();
+                const fd = new FormData(chatForm);
+                fetch(chatForm.action, {
+                    method: 'POST',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                    body: fd
+                })
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    if (!data.success) return;
+                    chatInput.value = '';
+                    fetch('index.php?action=chat_poll&conversation_id=' + encodeURIComponent(convId))
+                        .then(function (r) { return r.json(); })
+                        .then(function (p) { if (p.success) renderPageMessages(p.messages); });
+                })
+                .catch(function () { chatForm.submit(); });
+            });
+        }
+        setInterval(function () {
+            fetch('index.php?action=chat_poll&conversation_id=' + encodeURIComponent(convId))
+                .then(function (r) { return r.json(); })
+                .then(function (p) { if (p.success) renderPageMessages(p.messages); })
+                .catch(function () {});
+        }, 4000);
+    }
+
+    // Floating Facebook Messenger Widget
+    const dock = document.getElementById('messenger-dock');
+    if (dock) {
+        const csrf = dock.getAttribute('data-csrf') || '';
+        const me = parseInt(dock.getAttribute('data-user-id') || '0', 10);
+        const launcher = document.getElementById('messenger-launcher');
+        const win = document.getElementById('messenger-window');
+        const body = document.getElementById('messenger-body');
+        const titleEl = document.getElementById('messenger-title');
+        const unreadBadge = document.getElementById('messenger-unread-badge');
+        const minBtn = document.getElementById('messenger-minimize-btn');
+        const closeBtn = document.getElementById('messenger-close-btn');
+        const backBtn = document.getElementById('messenger-back-btn');
+        const convPane = document.getElementById('messenger-conv-pane');
+        const threadPane = document.getElementById('messenger-thread-pane');
+        const convListEl = document.getElementById('messenger-conv-list');
+        const newUserSelect = document.getElementById('messenger-new-user');
+        const startBtn = document.getElementById('messenger-start-btn');
+        const msgListEl = document.getElementById('messenger-messages');
+        const sendForm = document.getElementById('messenger-send-form');
+        const msgInput = document.getElementById('messenger-input');
+
+        let activeConvId = null;
+
+        function loadWidgetData() {
+            fetch('index.php?action=chat_widget_data', {
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+            })
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                if (!data.success) return;
+                if (unreadBadge) {
+                    if (data.unread_total > 0) {
+                        unreadBadge.textContent = String(data.unread_total);
+                        unreadBadge.classList.remove('hidden');
+                    } else {
+                        unreadBadge.classList.add('hidden');
+                    }
+                }
+                if (newUserSelect && newUserSelect.options.length <= 1 && Array.isArray(data.recipients)) {
+                    data.recipients.forEach(function (u) {
+                        const opt = document.createElement('option');
+                        opt.value = u.id;
+                        opt.textContent = (u.full_name || u.username) + ' (' + u.role + ')';
+                        newUserSelect.appendChild(opt);
+                    });
+                }
+                if (convListEl && Array.isArray(data.conversations)) {
+                    if (data.conversations.length === 0) {
+                        convListEl.innerHTML = '<p class="text-muted p-2 mb-0" style="font-size:0.85rem;">No conversations yet.</p>';
+                    } else {
+                        convListEl.innerHTML = data.conversations.map(function (c) {
+                            const name = escapeHtml(c.other_full_name || c.other_username);
+                            const init = escapeHtml((c.other_full_name || c.other_username || 'U').charAt(0).toUpperCase());
+                            const preview = escapeHtml(c.last_message || 'No messages yet');
+                            const unread = parseInt(c.unread_count || '0', 10);
+                            return '<button type="button" class="messenger-conv-row" data-conv-id="' + c.id + '" data-conv-name="' + name + '">' +
+                                '<span class="avatar avatar-sm avatar-fallback">' + init + '</span>' +
+                                '<div class="messenger-conv-info">' +
+                                '<div class="flex flex-between"><strong>' + name + '</strong>' + (unread > 0 ? '<span class="chat-unread-badge">' + unread + '</span>' : '') + '</div>' +
+                                '<div class="messenger-conv-preview">' + preview + '</div>' +
+                                '</div></button>';
+                        }).join('');
+                        convListEl.querySelectorAll('.messenger-conv-row').forEach(function (btn) {
+                            btn.addEventListener('click', function () {
+                                openThread(parseInt(btn.getAttribute('data-conv-id'), 10), btn.getAttribute('data-conv-name') || 'Chat');
+                            });
+                        });
+                    }
+                }
+            })
+            .catch(function () {});
+        }
+
+        function openThread(convId, title) {
+            activeConvId = convId;
+            if (titleEl) titleEl.textContent = title;
+            if (convPane) convPane.classList.add('hidden');
+            if (threadPane) threadPane.classList.remove('hidden');
+            if (backBtn) backBtn.classList.remove('hidden');
+            pollThread();
+        }
+
+        function pollThread() {
+            if (!activeConvId || !msgListEl) return;
+            fetch('index.php?action=chat_poll&conversation_id=' + encodeURIComponent(activeConvId), {
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+            })
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                if (!data.success || !Array.isArray(data.messages)) return;
+                msgListEl.innerHTML = data.messages.map(function (m) {
+                    const isMine = parseInt(m.sender_id, 10) === me;
+                    const isDel = parseInt(m.is_deleted || '0', 10) === 1;
+                    const bodyHtml = isDel ? '<em>' + escapeHtml(m.content) + '</em>' : escapeHtml(m.content).replace(/\n/g, '<br>');
+                    const delBtn = (isMine && !isDel) ? '<button type="button" class="chat-msg-delete-btn js-widget-del-msg" data-msg-id="' + m.id + '">Delete</button>' : '';
+                    return '<div class="chat-bubble-row' + (isMine ? ' mine' : '') + '">' +
+                        '<div class="chat-bubble' + (isDel ? ' chat-bubble-deleted' : '') + '">' +
+                        '<div class="chat-bubble-sender">' + escapeHtml(m.created_at) + '</div>' +
+                        '<p class="mb-0">' + bodyHtml + '</p>' + delBtn +
+                        '</div></div>';
+                }).join('');
+                msgListEl.scrollTop = msgListEl.scrollHeight;
+                msgListEl.querySelectorAll('.js-widget-del-msg').forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        const fd = new FormData();
+                        fd.append('csrf_token', csrf);
+                        fd.append('message_id', btn.getAttribute('data-msg-id'));
+                        fetch('index.php?action=chat_delete_message', {
+                            method: 'POST',
+                            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                            body: fd
+                        }).then(function () { pollThread(); });
+                    });
+                });
+            })
+            .catch(function () {});
+        }
+
+        if (launcher && win) {
+            launcher.addEventListener('click', function () {
+                win.classList.toggle('hidden');
+                if (body) body.classList.remove('hidden');
+                if (!win.classList.contains('hidden')) {
+                    loadWidgetData();
+                }
+            });
+        }
+        if (closeBtn && win) {
+            closeBtn.addEventListener('click', function () { win.classList.add('hidden'); });
+        }
+        if (minBtn && body) {
+            minBtn.addEventListener('click', function () { body.classList.toggle('hidden'); });
+        }
+        if (backBtn) {
+            backBtn.addEventListener('click', function () {
+                activeConvId = null;
+                if (titleEl) titleEl.textContent = 'Messages';
+                if (threadPane) threadPane.classList.add('hidden');
+                if (convPane) convPane.classList.remove('hidden');
+                backBtn.classList.add('hidden');
+                loadWidgetData();
+            });
+        }
+        if (startBtn && newUserSelect) {
+            startBtn.addEventListener('click', function () {
+                const uid = newUserSelect.value;
+                if (!uid) return;
+                const label = newUserSelect.options[newUserSelect.selectedIndex].textContent;
+                const fd = new FormData();
+                fd.append('csrf_token', csrf);
+                fd.append('user_id', uid);
+                fetch('index.php?action=chat_start', {
+                    method: 'POST',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                    body: fd
+                })
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    if (data.success && data.conversation_id) {
+                        openThread(data.conversation_id, label);
+                    }
+                });
+            });
+        }
+        if (sendForm && msgInput) {
+            sendForm.addEventListener('submit', function (e) {
+                e.preventDefault();
+                if (!activeConvId) return;
+                const fd = new FormData();
+                fd.append('csrf_token', csrf);
+                fd.append('conversation_id', String(activeConvId));
+                fd.append('content', msgInput.value);
+                fetch('index.php?action=chat_send', {
+                    method: 'POST',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                    body: fd
+                })
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    if (data.success) {
+                        msgInput.value = '';
+                        pollThread();
+                    }
+                });
+            });
+        }
+
+        loadWidgetData();
+        setInterval(function () {
+            if (win && !win.classList.contains('hidden')) {
+                if (activeConvId) {
+                    pollThread();
+                } else {
+                    loadWidgetData();
+                }
+            }
+        }, 4000);
+    }
+})();

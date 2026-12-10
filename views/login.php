@@ -29,6 +29,9 @@ $hasPasswordError = isset($errors['password']);
 
         <form method="post" action="<?= BASE_URL ?>/index.php?action=login">
             <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
+            <?php if (!empty($redirectTarget)): ?>
+                <input type="hidden" name="redirect" value="<?= $esc($redirectTarget) ?>">
+            <?php endif; ?>
 
             <div class="form-group">
                 <label for="email">Email address</label>

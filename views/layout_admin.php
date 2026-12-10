@@ -19,7 +19,9 @@ require __DIR__ . '/partials/head.php';
         <nav class="admin-nav">
             <a class="admin-link<?= $currentPage === 'admin' ? ' active' : '' ?>"<?= $currentPage === 'admin' ? ' aria-current="page"' : '' ?> href="<?= BASE_URL ?>/index.php?action=admin">Dashboard</a>
             <a class="admin-link<?= $currentPage === 'users' ? ' active' : '' ?>"<?= $currentPage === 'users' ? ' aria-current="page"' : '' ?> href="<?= BASE_URL ?>/index.php?action=users">Users</a>
-            <a class="admin-link" href="<?= BASE_URL ?>/index.php?action=home">Front Office</a>
+            <a class="admin-link<?= $currentPage === 'moderation' ? ' active' : '' ?>"<?= $currentPage === 'moderation' ? ' aria-current="page"' : '' ?> href="<?= BASE_URL ?>/index.php?action=admin_moderation">Moderation</a>
+            <a class="admin-link<?= $currentPage === 'reports' ? ' active' : '' ?>"<?= $currentPage === 'reports' ? ' aria-current="page"' : '' ?> href="<?= BASE_URL ?>/index.php?action=admin_reports">Reports</a>
+            <a class="admin-link" href="<?= BASE_URL ?>/index.php?action=feed">Social Feed</a>
         </nav>
         <form class="admin-logout-form" method="post" action="<?= BASE_URL ?>/index.php?action=logout">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">

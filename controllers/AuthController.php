@@ -9,7 +9,6 @@ class AuthController
     private const PUBLIC_ROLES = ['client', 'agriculteur', 'association'];
     private const ALL_ROLES = ['agriculteur', 'client', 'association', 'admin'];
     private const SESSION_LIFETIME = 1800;
-    private const LOGIN_URL = '/agrieco/index.php?action=login';
     private const DUMMY_HASH = '$2b$10$5K4DgXhuS5A3oAQAs7VGVukB/gZYaDijfN26n8F2sy.8ZK6W7Qete';
 
     private PDO $db;
@@ -72,10 +71,93 @@ class AuthController
         return true;
     }
 
-    public function requireAuth(): void
+    public function getLoginUrl(): string
+    {
+        $base = defined('BASE_URL') ? BASE_URL : '/agrieco';
+        return $base . '/index.php?action=login';
+    }
+
+    public function isAjaxRequest(): bool
+    {
+        $xhr = strtolower((string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? ''));
+        $accept = strtolower((string) ($_SERVER['HTTP_ACCEPT'] ?? ''));
+        return $xhr === 'xmlhttprequest' || str_contains($accept, 'application/json');
+    }
+
+    public function sanitizeRedirectTarget(?string $target): ?string
+    {
+        if ($target === null) {
+            return null;
+        }
+        $target = trim($target);
+        if ($target === '' || strlen($target) > 500) {
+            return null;
+        }
+        if (str_contains($target, "\r") || str_contains($target, "\n")) {
+            return null;
+        }
+        if (preg_match('#^(https?:)?//#i', $target)) {
+            return null;
+        }
+        if (str_starts_with($target, 'index.php?')) {
+            return $target;
+        }
+        if (str_starts_with($target, '?')) {
+            return 'index.php' . $target;
+        }
+        return null;
+    }
+
+    public function syncSessionUser(): void
+    {
+        if (empty($_SESSION['user_id'])) {
+            return;
+        }
+
+        $stmt = $this->db->prepare(
+            'SELECT id, username, role, can_write, full_name, avatar FROM users WHERE id = :id LIMIT 1'
+        );
+        $stmt->execute(['id' => (int) $_SESSION['user_id']]);
+        $row = $stmt->fetch();
+
+        if (!$row) {
+            $this->logout();
+            return;
+        }
+
+        $_SESSION['username'] = $row['username'];
+        $_SESSION['role'] = $row['role'];
+        $_SESSION['can_write'] = (int) $row['can_write'];
+        $_SESSION['full_name'] = $row['full_name'] ?? '';
+        $_SESSION['avatar'] = $row['avatar'] ?? '';
+    }
+
+    public function requireAuth(?string $intendedUrl = null): void
     {
         if (!$this->isAuthenticated()) {
-            header('Location: ' . self::LOGIN_URL);
+            $safeTarget = $this->sanitizeRedirectTarget($intendedUrl);
+            if ($safeTarget === null && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+                $query = (string) ($_SERVER['QUERY_STRING'] ?? '');
+                $candidate = $query !== '' ? 'index.php?' . $query : 'index.php?action=feed';
+                $safeTarget = $this->sanitizeRedirectTarget($candidate);
+            }
+            if ($safeTarget !== null) {
+                $_SESSION['redirect_after_login'] = $safeTarget;
+            }
+
+            if ($this->isAjaxRequest()) {
+                http_response_code(401);
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode([
+                    'success' => false,
+                    'error' => 'Authentication required.',
+                    'redirect' => $this->getLoginUrl(),
+                ]);
+                exit;
+            }
+
+            $_SESSION['flash'] = ['type' => 'warning', 'message' => 'Please log in to continue.'];
+            header('Location: ' . $this->getLoginUrl());
             exit;
         }
     }
@@ -90,6 +172,12 @@ class AuthController
         $this->requireAuth();
 
         if (!$this->hasRole($role)) {
+            if ($this->isAjaxRequest()) {
+                http_response_code(403);
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['success' => false, 'error' => 'Forbidden.']);
+                exit;
+            }
             http_response_code(403);
             exit('403 Forbidden');
         }
@@ -111,8 +199,14 @@ class AuthController
         $this->requireAuth();
 
         if (!$this->canWrite()) {
+            if ($this->isAjaxRequest()) {
+                http_response_code(403);
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['success' => false, 'error' => 'Your account is currently in read-only mode.']);
+                exit;
+            }
             http_response_code(403);
-            exit('403 Forbidden');
+            exit('403 Forbidden: Your account is currently in read-only mode.');
         }
     }
 
@@ -231,7 +325,7 @@ class AuthController
         }
 
         $stmt = $this->db->prepare(
-            'SELECT id, username, email, password, role, can_write FROM users WHERE email = :email LIMIT 1'
+            'SELECT id, username, email, password, role, can_write, full_name, avatar FROM users WHERE email = :email LIMIT 1'
         );
         $stmt->execute(['email' => $email]);
         $user = $stmt->fetch();
@@ -253,6 +347,8 @@ class AuthController
         $_SESSION['username'] = $user['username'];
         $_SESSION['role'] = $user['role'];
         $_SESSION['can_write'] = (int) $user['can_write'];
+        $_SESSION['full_name'] = $user['full_name'] ?? '';
+        $_SESSION['avatar'] = $user['avatar'] ?? '';
         $_SESSION['last_activity'] = time();
 
         return ['success' => true, 'errors' => []];
@@ -283,7 +379,7 @@ class AuthController
     public function findById(int $id): ?UserModel
     {
         $stmt = $this->db->prepare(
-            'SELECT id, username, email, role, can_write, created_at FROM users WHERE id = :id LIMIT 1'
+            'SELECT id, username, email, role, can_write, full_name, bio, location, avatar, created_at FROM users WHERE id = :id LIMIT 1'
         );
         $stmt->execute(['id' => $id]);
         $row = $stmt->fetch();
@@ -294,7 +390,7 @@ class AuthController
     public function getAllUsers(): array
     {
         $stmt = $this->db->query(
-            'SELECT id, username, email, role, can_write, created_at FROM users ORDER BY id ASC'
+            'SELECT id, username, email, role, can_write, full_name, bio, location, avatar, created_at FROM users ORDER BY id ASC'
         );
 
         return array_map([UserModel::class, 'fromArray'], $stmt->fetchAll());

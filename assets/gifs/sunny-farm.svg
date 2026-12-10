@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180">
+  <rect width="320" height="180" rx="14" fill="#3E8E5A"/>
+  <circle cx="65" cy="52" r="26" fill="#E6C341"/>
+  <path d="M0 135 Q110 100 220 135 T320 120 L320 180 L0 180 Z" fill="#1F3A2B"/>
+  <text x="110" y="82" font-family="Georgia, serif" font-size="26" font-weight="bold" fill="#FFFFFF">Sunny Farm</text>
+  <text x="110" y="108" font-family="Arial, sans-serif" font-size="14" fill="#F6F4EC">Growing sustainably</text>
+</svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180">
+  <rect width="320" height="180" rx="14" fill="#1F3A2B"/>
+  <circle cx="265" cy="45" r="24" fill="#DFA13A"/>
+  <path d="M0 140 Q80 110 160 135 T320 125 L320 180 L0 180 Z" fill="#3E8E5A"/>
+  <text x="28" y="88" font-family="Georgia, serif" font-size="28" font-weight="bold" fill="#F6F4EC">Fresh Harvest</text>
+  <text x="28" y="114" font-family="Arial, sans-serif" font-size="14" fill="#DFA13A">Direct from our farm</text>
+</svg>

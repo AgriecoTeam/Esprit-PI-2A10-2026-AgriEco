@@ -2,8 +2,9 @@
 
 class Database
 {
-<<<<<<< HEAD
     private static ?PDO $connexion = null;
+
+    private static ?Database $instance = null;
 
     private function __construct()
     {
@@ -39,49 +40,19 @@ class Database
 
         return self::$connexion;
     }
-}
-=======
-    private static $instance = null;
-    private $connection;
 
-    private function __construct()
+    // Compatibilité avec l'ancien code : Database::getInstance()->getConnection()
+    public static function getInstance(): Database
     {
-        try {
-            $this->connection = new PDO(
-                "mysql:host=localhost;dbname=agrieco;charset=utf8mb4",
-                "root",
-                ""
-            );
-
-            $this->connection->setAttribute(
-                PDO::ATTR_ERRMODE,
-                PDO::ERRMODE_EXCEPTION
-            );
-
-            $this->connection->setAttribute(
-                PDO::ATTR_EMULATE_PREPARES,
-                false
-            );
-
-        } catch (PDOException $e) {
-            die("Database connection failed.");
-        }
-    }
-
-    public static function getInstance()
-    {
-        if (self::$instance == null) {
+        if (self::$instance === null) {
             self::$instance = new Database();
         }
 
         return self::$instance;
     }
 
-    public function getConnection()
+    public function getConnection(): PDO
     {
-        return $this->connection;
+        return self::getConnexion();
     }
 }
-
-
->>>>>>> origin/main
