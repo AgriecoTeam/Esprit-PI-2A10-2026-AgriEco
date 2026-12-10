@@ -1,18 +1,22 @@
-CREATE DATABASE IF NOT EXISTS agrieco
-CHARACTER SET utf8mb4
-COLLATE utf8mb4_general_ci;
+CREATE DATABASE IF NOT EXISTS agrieco CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 USE agrieco;
 
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS users (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    name VARCHAR(100) NOT NULL,
-    fam_name VARCHAR(100) NOT NULL,
-    phone_num VARCHAR(20) NOT NULL,
-    address VARCHAR(255) DEFAULT NULL,
-    mail VARCHAR(150) NOT NULL UNIQUE,
+    username VARCHAR(50) NOT NULL UNIQUE,
+    email VARCHAR(150) NOT NULL UNIQUE,
     password VARCHAR(255) NOT NULL,
-    role ENUM('admin', 'user') NOT NULL DEFAULT 'user',
-    user_type ENUM('farmer', 'client', 'association') DEFAULT NULL,
+    role ENUM('agriculteur','client','association','admin') NOT NULL DEFAULT 'client',
+    can_write TINYINT(1) NOT NULL DEFAULT 1,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT IGNORE INTO users (username, email, password, role, can_write)
+VALUES (
+    'admin',
+    'admin@agrieco.tn',
+    '$2b$10$5K4DgXhuS5A3oAQAs7VGVukB/gZYaDijfN26n8F2sy.8ZK6W7Qete',
+    'admin',
+    1
 );
