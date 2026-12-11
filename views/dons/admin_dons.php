@@ -26,7 +26,11 @@ $libellesStatut = [
             <?php } ?>
         </div>
         <div class="dons-outils">
-            <a class="btn btn-primary btn-sm" href="index.php?action=admin_dons_stats">Statistiques</a>
+            <form method="post" action="index.php?action=admin_dons_alertes" class="form-inline">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken) ?>">
+                <button type="submit" class="btn btn-primary btn-sm">Alerter les agriculteurs</button>
+            </form>
+            <a class="btn btn-outline btn-sm" href="index.php?action=admin_dons_stats">Statistiques</a>
             <a class="btn btn-outline btn-sm" href="index.php?action=admin_dons_export_csv&amp;type=dons">CSV Dons</a>
             <a class="btn btn-outline btn-sm" href="index.php?action=admin_dons_export_csv&amp;type=demandes">CSV Demandes</a>
             <a class="btn btn-outline btn-sm" href="index.php?action=admin_dons_export_pdf">Rapport PDF</a>

@@ -4,6 +4,7 @@ Thumbs.db
 .idea/
 *.log
 .env
+config/mail.php
 uploads/*
 !uploads/.gitkeep
 cache/

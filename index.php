@@ -743,12 +743,20 @@ switch ($action) {
                 if ((float) $demande['quantite_kg'] > (float) $don['quantite_kg']) {
                     setFlash('error', 'Stock insuffisant pour accepter.');
                 } else {
-                    $donController->accepterDemande($demande, $don);
-                    setFlash('success', 'Demande acceptée, stock mis à jour.');
+                    $codeRetrait = $donController->accepterDemande($demande, $don);
+                    if ($donController->notifierAcceptation($demande['id'], $codeRetrait)) {
+                        setFlash('success', 'Demande acceptée, stock mis à jour et e-mail envoyé.');
+                    } else {
+                        setFlash('warning', "Demande acceptée, mais l'e-mail n'a pas pu être envoyé.");
+                    }
                 }
             } else {
                 $donController->refuserDemande($demande['id']);
-                setFlash('success', 'Demande refusée.');
+                if ($donController->notifierRefus($demande['id'])) {
+                    setFlash('success', 'Demande refusée et notification envoyée.');
+                } else {
+                    setFlash('warning', "Demande refusée, mais l'e-mail n'a pas pu être envoyé.");
+                }
             }
 
             redirect('don_suivi');
@@ -903,6 +911,32 @@ switch ($action) {
 
         $donController->exporterPdf('D');
         exit;
+
+    case 'admin_dons_alertes':
+
+        requireAdminAccess($authController);
+        requireDonCsrf($authController, $isPost, $post);
+
+        if (!$isPost) {
+            redirect('admin_dons');
+        }
+
+        $bilan = $donController->envoyerAlertesExpiration();
+        if ($bilan['nb_dons'] === 0) {
+            setFlash('info', "Aucun don disponible n'expire dans les 2 prochains jours (ou déjà alerté).");
+        } elseif ($bilan['nb_echecs'] > 0) {
+            setFlash(
+                'warning',
+                'Alertes envoyées : ' . $bilan['nb_envoyes'] . ', échecs SMTP : ' . $bilan['nb_echecs'] . '.'
+            );
+        } else {
+            setFlash(
+                'success',
+                'Alerte envoyée à ' . $bilan['nb_envoyes'] . ' agriculteur(s) pour ' . $bilan['nb_dons'] . ' don(s).'
+            );
+        }
+
+        redirect('admin_dons');
 
     case 'admin_don_delete':
 

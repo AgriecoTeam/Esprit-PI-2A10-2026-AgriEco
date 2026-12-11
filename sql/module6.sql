@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS non_vendu (
     date_limite DATE NOT NULL,
     image VARCHAR(255) NULL,
     statut ENUM('disponible', 'epuise', 'expire') NOT NULL DEFAULT 'disponible',
+    alerte_envoyee TINYINT(1) NOT NULL DEFAULT 0,
     id_agriculteur INT NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (id_agriculteur) REFERENCES users(id) ON DELETE CASCADE
@@ -29,3 +30,6 @@ CREATE TABLE IF NOT EXISTS demande (
 ALTER TABLE demande MODIFY COLUMN statut ENUM('en_attente', 'acceptee', 'refusee', 'retiree') NOT NULL DEFAULT 'en_attente';
 ALTER TABLE demande ADD COLUMN IF NOT EXISTS code_retrait VARCHAR(12) NULL UNIQUE;
 ALTER TABLE demande ADD COLUMN IF NOT EXISTS date_retrait DATETIME NULL;
+
+-- Métier 2 : notifications par e-mail (alertes d'expiration envoyées une seule fois)
+ALTER TABLE non_vendu ADD COLUMN IF NOT EXISTS alerte_envoyee TINYINT(1) NOT NULL DEFAULT 0;

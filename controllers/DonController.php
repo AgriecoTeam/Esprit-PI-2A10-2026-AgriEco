@@ -3,6 +3,7 @@ require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../models/NonVenduModel.php';
 require_once __DIR__ . '/../models/DemandeModel.php';
 require_once __DIR__ . '/../core/Validator.php';
+require_once __DIR__ . '/../services/MailService.php';
 
 class DonController
 {
@@ -888,5 +889,206 @@ class DonController
         } catch (Exception $e) {
             die('Erreur : ' . $e->getMessage());
         }
+    }
+
+    // ---------------------------------------------------------------- Notifications par e-mail (PHPMailer)
+
+    // 41. Détails complets d'une demande (produit, association, agriculteur et e-mail) pour notification
+    public function getDetailsNotificationDemande($idDemande)
+    {
+        $sql = "SELECT demande.*, non_vendu.produit, non_vendu.date_limite,
+                       asso.username AS association, asso.email AS email_association,
+                       agri.username AS agriculteur
+                FROM demande
+                JOIN non_vendu ON demande.id_non_vendu = non_vendu.id
+                JOIN users AS asso ON demande.id_association = asso.id
+                JOIN users AS agri ON non_vendu.id_agriculteur = agri.id
+                WHERE demande.id = :id";
+        $db = Database::getConnexion();
+        try {
+            $req = $db->prepare($sql);
+            $req->execute(['id' => $idDemande]);
+            return $req->fetch(PDO::FETCH_ASSOC);
+        } catch (Exception $e) {
+            die('Erreur : ' . $e->getMessage());
+        }
+    }
+
+    // 42. Envoie l'e-mail d'acceptation à l'association avec le code et le QR code en pièce jointe
+    public function notifierAcceptation($idDemande, $codeRetrait, $mailService = null)
+    {
+        $details = $this->getDetailsNotificationDemande($idDemande);
+        if (!$details || empty($details['email_association'])) {
+            return false;
+        }
+
+        $association = htmlspecialchars((string) $details['association'], ENT_QUOTES, 'UTF-8');
+        $produit = htmlspecialchars((string) $details['produit'], ENT_QUOTES, 'UTF-8');
+        $quantite = htmlspecialchars(number_format((float) $details['quantite_kg'], 2, ',', ' '), ENT_QUOTES, 'UTF-8');
+        $agriculteur = htmlspecialchars((string) $details['agriculteur'], ENT_QUOTES, 'UTF-8');
+        $dateLimite = htmlspecialchars(date('d/m/Y', strtotime($details['date_limite'])), ENT_QUOTES, 'UTF-8');
+        $code = htmlspecialchars((string) $codeRetrait, ENT_QUOTES, 'UTF-8');
+
+        $html = '<p>Bonjour <strong>' . $association . '</strong>,</p>'
+            . '<p>Votre demande de don a été <strong>acceptée</strong> sur AgriEco :</p>'
+            . '<ul>'
+            . '<li>Produit : <strong>' . $produit . '</strong></li>'
+            . '<li>Quantité : <strong>' . $quantite . ' kg</strong></li>'
+            . '<li>Agriculteur : <strong>' . $agriculteur . '</strong></li>'
+            . '<li>À retirer avant le : <strong>' . $dateLimite . '</strong></li>'
+            . '<li>Code de retrait : <strong>' . $code . '</strong></li>'
+            . '</ul>'
+            . '<p>Présentez ce code ou le QR code en pièce jointe à l\'agriculteur lors du retrait.</p>'
+            . '<p>Cordialement,<br>L\'équipe AgriEco</p>';
+
+        $piecesJointes = [];
+        try {
+            $png = $this->genererQrPng($codeRetrait);
+            if (!empty($png)) {
+                $piecesJointes[] = [
+                    'contenu' => $png,
+                    'nom' => 'bon-retrait-' . preg_replace('/[^A-Za-z0-9_-]/', '', (string) $codeRetrait) . '.png',
+                    'mime' => 'image/png'
+                ];
+            }
+        } catch (\Throwable $e) {
+            // Si la génération du QR échoue, on envoie quand même l'e-mail avec le code texte
+        }
+
+        $service = $mailService ?? new MailService();
+        return $service->envoyer(
+            $details['email_association'],
+            'AgriEco : votre demande de don a été acceptée',
+            $html,
+            $piecesJointes
+        );
+    }
+
+    // 43. Envoie l'e-mail de refus à l'association
+    public function notifierRefus($idDemande, $mailService = null)
+    {
+        $details = $this->getDetailsNotificationDemande($idDemande);
+        if (!$details || empty($details['email_association'])) {
+            return false;
+        }
+
+        $association = htmlspecialchars((string) $details['association'], ENT_QUOTES, 'UTF-8');
+        $produit = htmlspecialchars((string) $details['produit'], ENT_QUOTES, 'UTF-8');
+        $quantite = htmlspecialchars(number_format((float) $details['quantite_kg'], 2, ',', ' '), ENT_QUOTES, 'UTF-8');
+        $agriculteur = htmlspecialchars((string) $details['agriculteur'], ENT_QUOTES, 'UTF-8');
+
+        $html = '<p>Bonjour <strong>' . $association . '</strong>,</p>'
+            . '<p>Votre demande de <strong>' . $quantite . ' kg</strong> de <strong>' . $produit . '</strong> '
+            . 'auprès de <strong>' . $agriculteur . '</strong> n\'a pas pu être acceptée.</p>'
+            . '<p>Vous pouvez consulter les autres dons disponibles dans votre espace AgriEco.</p>'
+            . '<p>Cordialement,<br>L\'équipe AgriEco</p>';
+
+        $service = $mailService ?? new MailService();
+        return $service->envoyer(
+            $details['email_association'],
+            'AgriEco : réponse à votre demande de don',
+            $html
+        );
+    }
+
+    // 44. Dons disponibles qui expirent dans 2 jours ou moins et n'ont pas encore été alertés
+    public function donsProchesExpiration()
+    {
+        $sql = "SELECT non_vendu.*, users.username AS agriculteur, users.email AS email_agriculteur
+                FROM non_vendu
+                JOIN users ON non_vendu.id_agriculteur = users.id
+                WHERE non_vendu.statut = 'disponible'
+                  AND non_vendu.quantite_kg > 0
+                  AND non_vendu.alerte_envoyee = 0
+                  AND non_vendu.date_limite >= CURDATE()
+                  AND non_vendu.date_limite <= DATE_ADD(CURDATE(), INTERVAL 2 DAY)
+                ORDER BY users.id ASC, non_vendu.date_limite ASC";
+        $db = Database::getConnexion();
+        try {
+            $liste = $db->query($sql);
+            return $liste->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Exception $e) {
+            die('Erreur : ' . $e->getMessage());
+        }
+    }
+
+    // 45. Marque les dons alertés (alerte_envoyee = 1) pour ne jamais alerter deux fois le même don
+    public function marquerDonsAlertes(array $idsDons)
+    {
+        if (empty($idsDons)) {
+            return;
+        }
+        $sql = "UPDATE non_vendu SET alerte_envoyee = 1 WHERE id = :id";
+        $db = Database::getConnexion();
+        try {
+            $db->beginTransaction();
+            $req = $db->prepare($sql);
+            foreach ($idsDons as $idDon) {
+                $req->execute(['id' => (int) $idDon]);
+            }
+            $db->commit();
+        } catch (Exception $e) {
+            $db->rollBack();
+            die('Erreur : ' . $e->getMessage());
+        }
+    }
+
+    // 46. Envoie à chaque agriculteur la liste de ses dons proches de l'expiration
+    public function envoyerAlertesExpiration($mailService = null)
+    {
+        $dons = $this->donsProchesExpiration();
+        if (empty($dons)) {
+            return ['nb_dons' => 0, 'nb_envoyes' => 0, 'nb_echecs' => 0];
+        }
+
+        $parAgriculteur = [];
+        foreach ($dons as $don) {
+            $idAgri = (int) $don['id_agriculteur'];
+            if (!isset($parAgriculteur[$idAgri])) {
+                $parAgriculteur[$idAgri] = [
+                    'nom' => $don['agriculteur'],
+                    'email' => $don['email_agriculteur'],
+                    'dons' => []
+                ];
+            }
+            $parAgriculteur[$idAgri]['dons'][] = $don;
+        }
+
+        $service = $mailService ?? new MailService();
+        $nbEnvoyes = 0;
+        $nbEchecs = 0;
+
+        foreach ($parAgriculteur as $groupe) {
+            $nom = htmlspecialchars((string) $groupe['nom'], ENT_QUOTES, 'UTF-8');
+            $lignesHtml = '';
+            $ids = [];
+
+            foreach ($groupe['dons'] as $don) {
+                $ids[] = (int) $don['id'];
+                $produit = htmlspecialchars((string) $don['produit'], ENT_QUOTES, 'UTF-8');
+                $quantite = htmlspecialchars(number_format((float) $don['quantite_kg'], 2, ',', ' '), ENT_QUOTES, 'UTF-8');
+                $dateLimite = htmlspecialchars(date('d/m/Y', strtotime($don['date_limite'])), ENT_QUOTES, 'UTF-8');
+                $lignesHtml .= '<li><strong>' . $produit . '</strong> : ' . $quantite . ' kg (date limite : ' . $dateLimite . ')</li>';
+            }
+
+            $html = '<p>Bonjour <strong>' . $nom . '</strong>,</p>'
+                . '<p>Les dons suivants arrivent à expiration dans 2 jours ou moins sur AgriEco :</p>'
+                . '<ul>' . $lignesHtml . '</ul>'
+                . '<p>Pensez à vérifier vos demandes reçues dans votre espace agriculteur.</p>'
+                . '<p>Cordialement,<br>L\'équipe AgriEco</p>';
+
+            if ($service->envoyer($groupe['email'], 'AgriEco : alerte sur vos dons proches de l\'expiration', $html)) {
+                $this->marquerDonsAlertes($ids);
+                $nbEnvoyes++;
+            } else {
+                $nbEchecs++;
+            }
+        }
+
+        return [
+            'nb_dons' => count($dons),
+            'nb_envoyes' => $nbEnvoyes,
+            'nb_echecs' => $nbEchecs
+        ];
     }
 }
