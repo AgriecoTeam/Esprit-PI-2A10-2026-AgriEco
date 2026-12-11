@@ -565,12 +565,10 @@ class DonController
                         FROM demande";
         $db = Database::getConnexion();
         try {
-            $reqDons = $db->prepare($sqlDons);
-            $reqDons->execute();
+            $reqDons = $db->query($sqlDons);
             $dons = $reqDons->fetch(PDO::FETCH_ASSOC);
 
-            $reqDemandes = $db->prepare($sqlDemandes);
-            $reqDemandes->execute();
+            $reqDemandes = $db->query($sqlDemandes);
             $demandes = $reqDemandes->fetch(PDO::FETCH_ASSOC);
 
             $nbDemandes = (int) ($demandes['nb_demandes'] ?? 0);
@@ -605,9 +603,8 @@ class DonController
                 ORDER BY kg_sauves DESC";
         $db = Database::getConnexion();
         try {
-            $req = $db->prepare($sql);
-            $req->execute();
-            return $req->fetchAll(PDO::FETCH_ASSOC);
+            $liste = $db->query($sql);
+            return $liste->fetchAll(PDO::FETCH_ASSOC);
         } catch (Exception $e) {
             die('Erreur : ' . $e->getMessage());
         }
@@ -627,9 +624,8 @@ class DonController
                 ORDER BY kg_sauves DESC";
         $db = Database::getConnexion();
         try {
-            $req = $db->prepare($sql);
-            $req->execute();
-            return $req->fetchAll(PDO::FETCH_ASSOC);
+            $liste = $db->query($sql);
+            return $liste->fetchAll(PDO::FETCH_ASSOC);
         } catch (Exception $e) {
             die('Erreur : ' . $e->getMessage());
         }
@@ -648,9 +644,8 @@ class DonController
                 ORDER BY kg_sauves DESC";
         $db = Database::getConnexion();
         try {
-            $req = $db->prepare($sql);
-            $req->execute();
-            return $req->fetchAll(PDO::FETCH_ASSOC);
+            $liste = $db->query($sql);
+            return $liste->fetchAll(PDO::FETCH_ASSOC);
         } catch (Exception $e) {
             die('Erreur : ' . $e->getMessage());
         }
