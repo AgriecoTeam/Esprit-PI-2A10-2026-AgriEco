@@ -5,7 +5,8 @@ $libellesStatut = [
     'expire' => 'Expiré',
     'en_attente' => 'En attente',
     'acceptee' => 'Acceptée',
-    'refusee' => 'Refusée'
+    'refusee' => 'Refusée',
+    'retiree' => 'Retirée'
 ];
 ?>
 <link rel="stylesheet" href="public/css/dons.css">

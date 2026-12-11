@@ -15,10 +15,17 @@ CREATE TABLE IF NOT EXISTS non_vendu (
 CREATE TABLE IF NOT EXISTS demande (
     id INT AUTO_INCREMENT PRIMARY KEY,
     quantite_kg DECIMAL(8,2) NOT NULL,
-    statut ENUM('en_attente', 'acceptee', 'refusee') NOT NULL DEFAULT 'en_attente',
+    statut ENUM('en_attente', 'acceptee', 'refusee', 'retiree') NOT NULL DEFAULT 'en_attente',
+    code_retrait VARCHAR(12) NULL UNIQUE,
+    date_retrait DATETIME NULL,
     date_demande TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     id_non_vendu INT NOT NULL,
     id_association INT NOT NULL,
     FOREIGN KEY (id_non_vendu) REFERENCES non_vendu(id) ON DELETE CASCADE,
     FOREIGN KEY (id_association) REFERENCES users(id) ON DELETE CASCADE
 );
+
+-- Métier 1 : bon de retrait avec QR code (en_attente -> acceptee -> retiree)
+ALTER TABLE demande MODIFY COLUMN statut ENUM('en_attente', 'acceptee', 'refusee', 'retiree') NOT NULL DEFAULT 'en_attente';
+ALTER TABLE demande ADD COLUMN IF NOT EXISTS code_retrait VARCHAR(12) NULL UNIQUE;
+ALTER TABLE demande ADD COLUMN IF NOT EXISTS date_retrait DATETIME NULL;

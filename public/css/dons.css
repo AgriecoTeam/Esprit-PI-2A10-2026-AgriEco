@@ -39,6 +39,7 @@
 /* Pastilles de statut */
 .statut { display: inline-block; padding: 0.15rem 0.7rem; border-radius: 999px; font-size: 0.78rem; font-weight: 800; white-space: nowrap; }
 .statut-disponible, .statut-acceptee { background: #e4efe7; color: #276b40; }
+.statut-retiree { background: #dcebf7; color: #1b5a8a; }
 .statut-en_attente { background: #fbf1d4; color: #8a6a12; }
 .statut-epuise, .statut-expire, .statut-refusee { background: #f4dcd7; color: var(--danger); }
 
@@ -68,6 +69,17 @@
 .confirm-actions .btn { min-width: 130px; }
 @keyframes confirm-apparition { from { opacity: 0; } to { opacity: 1; } }
 @keyframes confirm-monte { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: none; } }
+
+/* Bon de retrait et QR code */
+.bon-retrait { display: flex; align-items: center; gap: 0.65rem; }
+.qr-vignette { width: 74px; height: 74px; border-radius: 8px; border: 1px solid var(--line); background: #fff; padding: 2px; display: block; }
+.bon-retrait-texte { display: flex; flex-direction: column; gap: 0.15rem; }
+.code-retrait { font-family: monospace; font-size: 0.98rem; letter-spacing: 0.08em; color: var(--forest); }
+.bloc-retrait { background: linear-gradient(135deg, #eef3e2, #fbf6e3); border-color: var(--leaf); }
+.bloc-retrait .form-inline { flex-wrap: wrap; align-items: flex-end; }
+.bloc-retrait .form-inline > div { display: flex; flex-direction: column; }
+.bloc-retrait label { margin-bottom: 0.3rem; }
+.bloc-retrait input.champ-code-retrait { width: 170px; text-transform: uppercase; font-family: monospace; letter-spacing: 0.06em; }
 
 /* Filtres de recherche (don_list) */
 .filtres-dons {

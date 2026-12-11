@@ -5,12 +5,28 @@ $libellesStatut = [
     'expire' => 'Expiré',
     'en_attente' => 'En attente',
     'acceptee' => 'Acceptée',
-    'refusee' => 'Refusée'
+    'refusee' => 'Refusée',
+    'retiree' => 'Retirée'
 ];
 ?>
 <link rel="stylesheet" href="public/css/dons.css">
 
 <section class="container section module-dons">
+
+<div class="card bloc-retrait">
+    <h2>Confirmer un retrait</h2>
+    <p class="intro">Saisissez le code du bon de retrait présenté par l'association lors de la remise du don.</p>
+    <form method="post" action="index.php?action=don_retrait" class="form-inline js-validate" novalidate>
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken) ?>">
+        <div>
+            <label for="code_retrait">Code de retrait</label>
+            <input type="text" class="form-control champ-code-retrait" id="code_retrait" name="code_retrait"
+                   placeholder="Ex. A1B2C3D4"
+                   data-label="Le code de retrait" data-validate="requis|longueur:8:12|identifiant">
+        </div>
+        <button type="submit" class="btn btn-primary">Confirmer le retrait</button>
+    </form>
+</div>
 
 <div class="card">
     <h2>Mes dons</h2>
@@ -52,6 +68,10 @@ $libellesStatut = [
                             <button type="submit" name="reponse" value="acceptee" class="btn btn-primary btn-sm">Accepter</button>
                             <button type="submit" name="reponse" value="refusee" class="btn btn-danger btn-sm">Refuser</button>
                         </form>
+                    <?php } elseif ($demande['statut'] === 'retiree' && !empty($demande['date_retrait'])) { ?>
+                        <span class="aide">Retirée le <?= htmlspecialchars(date('d/m/Y à H:i', strtotime($demande['date_retrait']))) ?></span>
+                    <?php } else { ?>
+                        <span class="tiret">—</span>
                     <?php } ?>
                 </td>
             </tr>

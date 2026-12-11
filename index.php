@@ -697,6 +697,29 @@ switch ($action) {
         ]);
         break;
 
+    case 'don_qr':
+
+        $authController->requireRole('association');
+
+        $idAssociation = (int) $_SESSION['user_id'];
+        $idDemande = (int) ($_GET['id'] ?? 0);
+        $demande = $donController->getDemande($idDemande);
+
+        if (
+            !$demande
+            || (int) $demande['id_association'] !== $idAssociation
+            || $demande['statut'] !== 'acceptee'
+            || empty($demande['code_retrait'])
+        ) {
+            http_response_code(403);
+            exit('403 Forbidden : accès refusé à ce bon de retrait.');
+        }
+
+        header('Content-Type: image/png');
+        header('Cache-Control: private, no-store');
+        echo $donController->genererQrPng($demande['code_retrait']);
+        exit;
+
     case 'don_suivi':
 
         $authController->requireRole('agriculteur');
@@ -739,8 +762,28 @@ switch ($action) {
             'currentPage' => 'don_suivi',
             'mesDons' => $mesDons,
             'demandesRecues' => $demandesRecues,
+            'extraScripts' => ['public/js/validation.js'],
         ]);
         break;
+
+    case 'don_retrait':
+
+        $authController->requireRole('agriculteur');
+        requireDonCsrf($authController, $isPost, $post);
+
+        if (!$isPost) {
+            redirect('don_suivi');
+        }
+
+        $erreurs = $donController->validerCodeRetrait($post);
+        if (!empty($erreurs)) {
+            setFlash('error', implode(' ', $erreurs));
+            redirect('don_suivi');
+        }
+
+        $resultat = $donController->confirmerRetrait($post['code_retrait'], (int) $_SESSION['user_id']);
+        setFlash($resultat['succes'] ? 'success' : 'error', $resultat['message']);
+        redirect('don_suivi');
 
     case 'don_modifier':
 

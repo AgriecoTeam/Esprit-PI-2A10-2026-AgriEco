@@ -261,14 +261,15 @@ class DonController
         return $erreurs;
     }
 
-    // 16. Règle : accepter retire la quantité du stock ; à 0 kg, le don est épuisé
+    // 16. Règle : accepter retire la quantité du stock, génère le code de retrait ; à 0 kg, le don est épuisé
     public function accepterDemande($demande, $don)
     {
         $reste = (float) $don['quantite_kg'] - (float) $demande['quantite_kg'];
         $statut = $reste <= 0 ? 'epuise' : 'disponible';
+        $codeRetrait = strtoupper(bin2hex(random_bytes(4)));
         $sql = "UPDATE non_vendu SET quantite_kg = :reste, statut = :statut
                 WHERE id = :id";
-        $sql2 = "UPDATE demande SET statut = 'acceptee' WHERE id = :id";
+        $sql2 = "UPDATE demande SET statut = 'acceptee', code_retrait = :code WHERE id = :id";
         $db = Database::getConnexion();
         try {
             $db->beginTransaction();
@@ -279,8 +280,12 @@ class DonController
                 'id' => $don['id']
             ]);
             $req = $db->prepare($sql2);
-            $req->execute(['id' => $demande['id']]);
+            $req->execute([
+                'code' => $codeRetrait,
+                'id' => $demande['id']
+            ]);
             $db->commit();
+            return $codeRetrait;
         } catch (Exception $e) {
             $db->rollBack();
             die('Erreur : ' . $e->getMessage());
@@ -558,8 +563,9 @@ class DonController
                            END), 0) AS kg_disponibles
                     FROM non_vendu";
         $sqlDemandes = "SELECT COUNT(*) AS nb_demandes,
-                               COALESCE(SUM(CASE WHEN statut = 'acceptee' THEN quantite_kg ELSE 0 END), 0) AS kg_sauves,
-                               COALESCE(SUM(CASE WHEN statut = 'acceptee' THEN 1 ELSE 0 END), 0) AS nb_acceptees,
+                               COALESCE(SUM(CASE WHEN statut IN ('acceptee', 'retiree') THEN quantite_kg ELSE 0 END), 0) AS kg_sauves,
+                               COALESCE(SUM(CASE WHEN statut IN ('acceptee', 'retiree') THEN 1 ELSE 0 END), 0) AS nb_acceptees,
+                               COALESCE(SUM(CASE WHEN statut = 'retiree' THEN 1 ELSE 0 END), 0) AS nb_retirees,
                                COALESCE(SUM(CASE WHEN statut = 'en_attente' THEN 1 ELSE 0 END), 0) AS nb_en_attente,
                                COALESCE(SUM(CASE WHEN statut = 'refusee' THEN 1 ELSE 0 END), 0) AS nb_refusees
                         FROM demande";
@@ -590,7 +596,7 @@ class DonController
         }
     }
 
-    // 30. Kg sauvés regroupés par produit (demandes acceptées)
+    // 30. Kg sauvés regroupés par produit (demandes acceptées ou retirées)
     public function statsParProduit()
     {
         $sql = "SELECT LOWER(non_vendu.produit) AS produit,
@@ -598,7 +604,7 @@ class DonController
                        COUNT(demande.id) AS nb_demandes
                 FROM demande
                 JOIN non_vendu ON demande.id_non_vendu = non_vendu.id
-                WHERE demande.statut = 'acceptee'
+                WHERE demande.statut IN ('acceptee', 'retiree')
                 GROUP BY LOWER(non_vendu.produit)
                 ORDER BY kg_sauves DESC";
         $db = Database::getConnexion();
@@ -619,7 +625,7 @@ class DonController
                 FROM demande
                 JOIN non_vendu ON demande.id_non_vendu = non_vendu.id
                 JOIN users ON non_vendu.id_agriculteur = users.id
-                WHERE demande.statut = 'acceptee'
+                WHERE demande.statut IN ('acceptee', 'retiree')
                 GROUP BY users.id, users.username
                 ORDER BY kg_sauves DESC";
         $db = Database::getConnexion();
@@ -639,7 +645,7 @@ class DonController
                        COUNT(demande.id) AS nb_demandes
                 FROM demande
                 JOIN users ON demande.id_association = users.id
-                WHERE demande.statut = 'acceptee'
+                WHERE demande.statut IN ('acceptee', 'retiree')
                 GROUP BY users.id, users.username
                 ORDER BY kg_sauves DESC";
         $db = Database::getConnexion();
@@ -726,7 +732,8 @@ class DonController
             'expire' => 'Expiré',
             'en_attente' => 'En attente',
             'acceptee' => 'Acceptée',
-            'refusee' => 'Refusée'
+            'refusee' => 'Refusée',
+            'retiree' => 'Retirée'
         ];
 
         $pdf = new FPDF('P', 'mm', 'A4');
@@ -806,5 +813,80 @@ class DonController
 
         $nomFichier = 'agrieco_rapport_dons_' . date('Y-m-d') . '.pdf';
         return $pdf->Output($destination, $nomFichier);
+    }
+
+    // ---------------------------------------------------------------- Bon de retrait et QR code
+
+    // 37. Génère l'image PNG du QR code en mémoire (octets PNG, sans envoyer d'en-tête HTTP)
+    public function genererQrPng($texte)
+    {
+        require_once __DIR__ . '/../libs/phpqrcode/phpqrcode.php';
+        $flux = fopen('php://memory', 'w+b');
+        QRcode::png((string) $texte, $flux, QR_ECLEVEL_M, 5, 2);
+        rewind($flux);
+        $png = stream_get_contents($flux);
+        fclose($flux);
+        return $png;
+    }
+
+    // 38. Contrôle du formulaire « Confirmer un retrait »
+    public function validerCodeRetrait($donnees)
+    {
+        $v = new Validator($donnees);
+        $v->requis('code_retrait', 'Le code de retrait')
+          ->longueur('code_retrait', 8, 12, 'Le code de retrait')
+          ->identifiant('code_retrait', 'Le code de retrait');
+        return $v->getErreurs();
+    }
+
+    // 39. Cherche une demande par son code de retrait, avec le don associé (jointure)
+    public function getDemandeParCode($code)
+    {
+        $sql = "SELECT demande.*, non_vendu.id_agriculteur, non_vendu.produit
+                FROM demande
+                JOIN non_vendu ON demande.id_non_vendu = non_vendu.id
+                WHERE demande.code_retrait = :code";
+        $db = Database::getConnexion();
+        try {
+            $req = $db->prepare($sql);
+            $req->execute(['code' => strtoupper(trim((string) $code))]);
+            return $req->fetch(PDO::FETCH_ASSOC);
+        } catch (Exception $e) {
+            die('Erreur : ' . $e->getMessage());
+        }
+    }
+
+    // 40. Confirme le retrait physique d'une demande acceptée (code utilisable une seule fois)
+    public function confirmerRetrait($code, $idAgriculteur)
+    {
+        $demande = $this->getDemandeParCode($code);
+
+        if (!$demande) {
+            return ['succes' => false, 'message' => 'Code de retrait introuvable.'];
+        }
+        if ((int) $demande['id_agriculteur'] !== (int) $idAgriculteur) {
+            return ['succes' => false, 'message' => "Ce code correspond au don d'un autre agriculteur."];
+        }
+        if ($demande['statut'] === 'retiree') {
+            return ['succes' => false, 'message' => 'Ce code de retrait a déjà été utilisé.'];
+        }
+        if ($demande['statut'] !== 'acceptee') {
+            return ['succes' => false, 'message' => "Cette demande n'est pas au statut acceptée."];
+        }
+
+        $sql = "UPDATE demande
+                SET statut = 'retiree', date_retrait = NOW()
+                WHERE id = :id AND statut = 'acceptee'";
+        $db = Database::getConnexion();
+        try {
+            $req = $db->prepare($sql);
+            $req->execute(['id' => $demande['id']]);
+            return [
+                'succes' => true,
+                'message' => 'Retrait confirmé pour ' . $demande['quantite_kg'] . ' kg de ' . $demande['produit'] . '.'
+            ];
+        } catch (Exception $e) {
+            die('Erreur : ' . $e->getMessage());
+        }
     }
 }
