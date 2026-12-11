@@ -26,7 +26,7 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
             </div>
         <?php endif; ?>
 
-        <form method="post" action="<?= BASE_URL ?>/index.php?action=register">
+        <form method="post" action="<?= BASE_URL ?>/index.php?action=register" class="js-validate" novalidate>
             <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
 
             <div class="form-group">
@@ -35,14 +35,12 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                     type="text"
                     id="username"
                     name="username"
+                    data-label="Le nom d'utilisateur"
+                    data-validate="requis|longueur:3:50|identifiant"
                     class="form-control<?= $invalid('username') ?>"
                     value="<?= $esc($old['username'] ?? '') ?>"
-                    minlength="3"
-                    maxlength="50"
-                    pattern="[A-Za-z0-9_.\-]+"
                     autocomplete="username"
                     <?= $ariaInvalid('username') ?>
-                    required
                     autofocus
                 >
                 <p class="form-hint">3 to 50 characters: letters, numbers, dots, hyphens and underscores.</p>
@@ -51,15 +49,15 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
             <div class="form-group">
                 <label for="email">Email address</label>
                 <input
-                    type="email"
+                    type="text"
                     id="email"
                     name="email"
+                    data-label="L'email"
+                    data-validate="requis|email|longueur:5:150"
                     class="form-control<?= $invalid('email') ?>"
                     value="<?= $esc($old['email'] ?? '') ?>"
-                    maxlength="150"
                     autocomplete="email"
                     <?= $ariaInvalid('email') ?>
-                    required
                 >
             </div>
 
@@ -74,7 +72,6 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                                 name="role"
                                 value="<?= $esc($value) ?>"
                                 <?= $selectedRole === $value ? 'checked' : '' ?>
-                                required
                             >
                             <label for="role-<?= $esc($value) ?>"><?= $esc($label) ?></label>
                         </div>
@@ -89,11 +86,11 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                         type="password"
                         id="password"
                         name="password"
+                        data-label="Le mot de passe"
+                        data-validate="requis|motDePasse"
                         class="form-control<?= $invalid('password') ?>"
-                        minlength="8"
                         autocomplete="new-password"
                         <?= $ariaInvalid('password') ?>
-                        required
                     >
                 </div>
 
@@ -103,11 +100,11 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                         type="password"
                         id="password_confirm"
                         name="password_confirm"
+                        data-label="La confirmation"
+                        data-validate="requis|identique:password"
                         class="form-control<?= $invalid('password_confirm') ?>"
-                        minlength="8"
                         autocomplete="new-password"
                         <?= $ariaInvalid('password_confirm') ?>
-                        required
                     >
                 </div>
             </div>
@@ -122,3 +119,5 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
         </p>
     </div>
 </section>
+
+<script src="<?= BASE_URL ?>/public/js/validation.js"></script>

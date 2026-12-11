@@ -26,21 +26,21 @@ $hasPasswordError = isset($errors['password']);
             </div>
         <?php endif; ?>
 
-        <form method="post" action="<?= BASE_URL ?>/index.php?action=login">
+        <form method="post" action="<?= BASE_URL ?>/index.php?action=login" class="js-validate" novalidate>
             <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
 
             <div class="form-group">
                 <label for="email">Email address</label>
                 <input
-                    type="email"
+                    type="text"
                     id="email"
                     name="email"
+                    data-label="L'email"
+                    data-validate="requis|email|longueur:5:150"
                     class="form-control<?= $hasEmailError ? ' is-invalid' : '' ?>"
                     value="<?= $esc($old['email'] ?? '') ?>"
-                    maxlength="150"
                     autocomplete="email"
                     <?= $hasEmailError ? 'aria-invalid="true"' : '' ?>
-                    required
                     autofocus
                 >
             </div>
@@ -51,10 +51,11 @@ $hasPasswordError = isset($errors['password']);
                     type="password"
                     id="password"
                     name="password"
+                    data-label="Le mot de passe"
+                    data-validate="requis"
                     class="form-control<?= $hasPasswordError ? ' is-invalid' : '' ?>"
                     autocomplete="current-password"
                     <?= $hasPasswordError ? 'aria-invalid="true"' : '' ?>
-                    required
                 >
             </div>
 
@@ -67,3 +68,5 @@ $hasPasswordError = isset($errors['password']);
         </p>
     </div>
 </section>
+
+<script src="<?= BASE_URL ?>/public/js/validation.js"></script>
