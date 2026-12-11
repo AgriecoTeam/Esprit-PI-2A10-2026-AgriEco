@@ -1,3 +1,4 @@
+<link rel="stylesheet" href="public/libs/leaflet/leaflet.css">
 <link rel="stylesheet" href="public/css/dons.css">
 
 <section class="container section module-dons">
@@ -52,6 +53,28 @@
             </div>
         </div>
 
+        <div class="bloc-carte-saisie">
+            <div class="carte-entete">
+                <div>
+                    <label>Localisation du don (facultatif)</label>
+                    <div id="etat-position" class="aide">
+                        <?php if (!empty($old['latitude']) && !empty($old['longitude'])) { ?>
+                            Position enregistrée : <?= htmlspecialchars((string) $old['latitude']) ?>, <?= htmlspecialchars((string) $old['longitude']) ?>
+                        <?php } else { ?>
+                            Aucune position choisie (cliquez sur la carte pour placer votre point).
+                        <?php } ?>
+                    </div>
+                </div>
+                <button type="button" id="effacer-position" class="btn btn-outline btn-sm">Effacer la position</button>
+            </div>
+            <input type="hidden" id="latitude" name="latitude" value="<?= htmlspecialchars((string) ($old['latitude'] ?? '')) ?>">
+            <input type="hidden" id="longitude" name="longitude" value="<?= htmlspecialchars((string) ($old['longitude'] ?? '')) ?>">
+            <div id="carte-saisie-don" class="carte-don"></div>
+            <?php if (isset($erreurs['coordonnees'])) { ?>
+                <div class="invalid-feedback"><?= htmlspecialchars($erreurs['coordonnees']) ?></div>
+            <?php } ?>
+        </div>
+
         <div class="actions">
             <button type="submit" class="btn btn-primary">Proposer le don</button>
             <a class="btn btn-outline" href="index.php?action=don_suivi">Voir mes dons</a>
@@ -60,5 +83,3 @@
 </div>
 
 </section>
-
-<script src="public/js/validation.js"></script>

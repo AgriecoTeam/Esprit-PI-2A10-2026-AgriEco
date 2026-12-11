@@ -11,7 +11,7 @@ ini_set('session.cookie_secure', (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS']
 header('X-Frame-Options: DENY');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
-header("Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:;");
+header("Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.tile.openstreetmap.org;");
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -529,6 +529,8 @@ switch ($action) {
             'stock_min' => inputString($_GET, 'stock_min'),
             'date_max' => inputString($_GET, 'date_max'),
             'tri' => inputString($_GET, 'tri') ?: 'date_asc',
+            'ma_lat' => inputString($_GET, 'ma_lat'),
+            'ma_lng' => inputString($_GET, 'ma_lng'),
         ];
         $erreursFiltres = $donController->validerFiltresDons($filtres);
 
@@ -536,6 +538,8 @@ switch ($action) {
             ? $donController->rechercherDonsDisponibles($filtres)
             : $donController->listeDonsDisponibles();
         $produits = $donController->produitsDisponibles();
+        $positionFournie = empty($erreursFiltres) && $filtres['ma_lat'] !== '' && $filtres['ma_lng'] !== '';
+        $marqueursCarte = $donController->preparerMarqueursCarte($dons);
 
         render($authController, 'dons/don_list', [
             'pageTitle' => 'Dons disponibles | AgriEco',
@@ -544,7 +548,9 @@ switch ($action) {
             'produits' => $produits,
             'filtres' => $filtres,
             'erreursFiltres' => $erreursFiltres,
-            'extraScripts' => ['public/js/validation.js'],
+            'positionFournie' => $positionFournie,
+            'marqueursCarte' => $marqueursCarte,
+            'extraScripts' => ['public/js/validation.js', 'public/libs/leaflet/leaflet.js', 'public/js/carte-dons.js'],
         ]);
         break;
 
@@ -565,6 +571,11 @@ switch ($action) {
             $old = $post;
 
             if (empty($erreurs)) {
+                $latSaisie = trim((string) ($post['latitude'] ?? ''));
+                $lngSaisie = trim((string) ($post['longitude'] ?? ''));
+                $latitude = $latSaisie !== '' ? (float) str_replace(',', '.', $latSaisie) : null;
+                $longitude = $lngSaisie !== '' ? (float) str_replace(',', '.', $lngSaisie) : null;
+
                 $nonVendu = new NonVenduModel(
                     null,
                     trim($post['produit']),
@@ -572,7 +583,10 @@ switch ($action) {
                     trim($post['date_limite']),
                     'disponible',
                     (int) $_SESSION['user_id'],
-                    $donController->enregistrerImage('image')
+                    $donController->enregistrerImage('image'),
+                    0,
+                    $latitude,
+                    $longitude
                 );
 
                 $donController->addNonVendu($nonVendu);
@@ -586,7 +600,7 @@ switch ($action) {
             'currentPage' => 'don_propose',
             'erreurs' => $erreurs,
             'old' => $old,
-            'extraScripts' => ['public/js/validation.js'],
+            'extraScripts' => ['public/js/validation.js', 'public/libs/leaflet/leaflet.js', 'public/js/carte-dons.js'],
         ]);
         break;
 
@@ -830,6 +844,11 @@ switch ($action) {
                     $image = $nouvelleImage;
                 }
 
+                $latSaisie = trim((string) ($post['latitude'] ?? ''));
+                $lngSaisie = trim((string) ($post['longitude'] ?? ''));
+                $latitude = $latSaisie !== '' ? (float) str_replace(',', '.', $latSaisie) : null;
+                $longitude = $lngSaisie !== '' ? (float) str_replace(',', '.', $lngSaisie) : null;
+
                 $nonVendu = new NonVenduModel(
                     $id,
                     trim($post['produit']),
@@ -837,7 +856,10 @@ switch ($action) {
                     trim($post['date_limite']),
                     $statut,
                     $idAgriculteur,
-                    $image
+                    $image,
+                    (int) ($don['alerte_envoyee'] ?? 0),
+                    $latitude,
+                    $longitude
                 );
 
                 $donController->updateNonVendu($nonVendu, $id);
@@ -853,7 +875,7 @@ switch ($action) {
             'don' => $don,
             'erreurs' => $erreurs,
             'old' => $old,
-            'extraScripts' => ['public/js/validation.js'],
+            'extraScripts' => ['public/js/validation.js', 'public/libs/leaflet/leaflet.js', 'public/js/carte-dons.js'],
         ]);
         break;
 

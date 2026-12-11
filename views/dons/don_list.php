@@ -1,3 +1,4 @@
+<link rel="stylesheet" href="public/libs/leaflet/leaflet.css">
 <link rel="stylesheet" href="public/css/dons.css">
 
 <section class="container section module-dons">
@@ -34,12 +35,37 @@
 </div>
 
 <div class="card">
+    <div class="carte-entete">
+        <div>
+            <h2>Carte des dons disponibles</h2>
+            <p class="intro" id="etat-localisation">
+                <?php if (!empty($positionFournie)) { ?>
+                    Distances calculées depuis votre position (<?= htmlspecialchars($filtres['ma_lat']) ?>, <?= htmlspecialchars($filtres['ma_lng']) ?>).
+                <?php } else { ?>
+                    Cliquez sur un marqueur pour voir le détail du don, ou localisez-vous pour trier par proximité.
+                <?php } ?>
+            </p>
+        </div>
+        <button type="button" id="btn-me-localiser" class="btn btn-outline btn-sm">Me localiser</button>
+    </div>
+    <?php if (isset($erreursFiltres['coordonnees'])) { ?>
+        <div class="invalid-feedback"><?= htmlspecialchars($erreursFiltres['coordonnees']) ?></div>
+    <?php } ?>
+    <div id="carte-liste-dons" class="carte-don carte-liste"
+         data-dons="<?= htmlspecialchars(json_encode($marqueursCarte ?? []), ENT_QUOTES, 'UTF-8') ?>"
+         data-ma-lat="<?= htmlspecialchars($positionFournie ? ($filtres['ma_lat'] ?? '') : '') ?>"
+         data-ma-lng="<?= htmlspecialchars($positionFournie ? ($filtres['ma_lng'] ?? '') : '') ?>"></div>
+</div>
+
+<div class="card">
     <h2>Dons disponibles</h2>
     <p class="intro">Vous pouvez aussi demander une quantité sur un don précis.
         <a class="lien-action" href="index.php?action=don_mes_demandes">Voir mes demandes</a></p>
 
-    <form method="get" action="index.php" class="filtres-dons js-validate" novalidate>
+    <form method="get" action="index.php" id="form-filtres-dons" class="filtres-dons js-validate" novalidate>
         <input type="hidden" name="action" value="don_list">
+        <input type="hidden" id="ma_lat" name="ma_lat" value="<?= htmlspecialchars($filtres['ma_lat'] ?? '') ?>">
+        <input type="hidden" id="ma_lng" name="ma_lng" value="<?= htmlspecialchars($filtres['ma_lng'] ?? '') ?>">
         <div>
             <label for="recherche">Produit ou agriculteur</label>
             <input type="text" class="form-control" id="recherche" name="recherche"
@@ -73,13 +99,14 @@
         <div>
             <label for="tri">Trier par</label>
             <select class="form-control" id="tri" name="tri"
-                    data-label="Le tri" data-validate="dansListe:date_asc,date_desc,stock_desc,stock_asc,produit_asc">
+                    data-label="Le tri" data-validate="dansListe:date_asc,date_desc,stock_desc,stock_asc,produit_asc,distance_asc">
                 <?php $triActuel = $filtres['tri'] ?? 'date_asc'; ?>
                 <option value="date_asc" <?= $triActuel === 'date_asc' ? 'selected' : '' ?>>Date limite (plus urgent)</option>
                 <option value="date_desc" <?= $triActuel === 'date_desc' ? 'selected' : '' ?>>Date limite (plus loin)</option>
                 <option value="stock_desc" <?= $triActuel === 'stock_desc' ? 'selected' : '' ?>>Stock (décroissant)</option>
                 <option value="stock_asc" <?= $triActuel === 'stock_asc' ? 'selected' : '' ?>>Stock (croissant)</option>
                 <option value="produit_asc" <?= $triActuel === 'produit_asc' ? 'selected' : '' ?>>Produit (A à Z)</option>
+                <option value="distance_asc" <?= $triActuel === 'distance_asc' ? 'selected' : '' ?>>Plus proche d'abord</option>
             </select>
             <?php if (isset($erreursFiltres['tri'])) { ?>
                 <div class="invalid-feedback"><?= htmlspecialchars($erreursFiltres['tri']) ?></div>
@@ -102,6 +129,9 @@
                 <th>Stock (kg)</th>
                 <th>Date limite</th>
                 <th>Agriculteur</th>
+                <?php if (!empty($positionFournie)) { ?>
+                    <th>Distance</th>
+                <?php } ?>
                 <th>Demander</th>
             </tr>
             <?php foreach ($dons as $don) { ?>
@@ -111,6 +141,15 @@
                     <td><?= htmlspecialchars(number_format((float) $don['quantite_kg'], 2, ',', ' ')) ?> kg</td>
                     <td><?= htmlspecialchars(date('d/m/Y', strtotime($don['date_limite']))) ?></td>
                     <td><?= htmlspecialchars($don['agriculteur']) ?></td>
+                    <?php if (!empty($positionFournie)) { ?>
+                        <td>
+                            <?php if (isset($don['distance_km']) && $don['distance_km'] !== null) { ?>
+                                <?= htmlspecialchars(number_format((float) $don['distance_km'], 1, ',', ' ')) ?> km
+                            <?php } else { ?>
+                                <span class="tiret">—</span>
+                            <?php } ?>
+                        </td>
+                    <?php } ?>
                     <td>
                         <form method="post" action="index.php?action=don_demande" class="form-inline js-validate" novalidate>
                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken) ?>">
@@ -128,5 +167,3 @@
 </div>
 
 </section>
-
-<script src="public/js/validation.js"></script>

@@ -40,8 +40,8 @@ class DonController
     // 3. Ajouter un don
     public function addNonVendu($nonVendu)
     {
-        $sql = "INSERT INTO non_vendu (produit, quantite_kg, date_limite, statut, id_agriculteur, image)
-                VALUES (:produit, :quantite_kg, :date_limite, :statut, :id_agriculteur, :image)";
+        $sql = "INSERT INTO non_vendu (produit, quantite_kg, date_limite, statut, id_agriculteur, image, latitude, longitude)
+                VALUES (:produit, :quantite_kg, :date_limite, :statut, :id_agriculteur, :image, :latitude, :longitude)";
         $db = Database::getConnexion();
         try {
             $req = $db->prepare($sql);
@@ -51,7 +51,9 @@ class DonController
                 'date_limite' => $nonVendu->getDateLimite(),
                 'statut' => $nonVendu->getStatut(),
                 'id_agriculteur' => $nonVendu->getIdAgriculteur(),
-                'image' => $nonVendu->getImage()
+                'image' => $nonVendu->getImage(),
+                'latitude' => $nonVendu->getLatitude(),
+                'longitude' => $nonVendu->getLongitude()
             ]);
         } catch (Exception $e) {
             die('Erreur : ' . $e->getMessage());
@@ -63,7 +65,8 @@ class DonController
     {
         $sql = "UPDATE non_vendu
                 SET produit = :produit, quantite_kg = :quantite_kg,
-                    date_limite = :date_limite, statut = :statut, image = :image
+                    date_limite = :date_limite, statut = :statut, image = :image,
+                    latitude = :latitude, longitude = :longitude
                 WHERE id = :id";
         $db = Database::getConnexion();
         try {
@@ -74,6 +77,8 @@ class DonController
                 'date_limite' => $nonVendu->getDateLimite(),
                 'statut' => $nonVendu->getStatut(),
                 'image' => $nonVendu->getImage(),
+                'latitude' => $nonVendu->getLatitude(),
+                'longitude' => $nonVendu->getLongitude(),
                 'id' => $id
             ]);
         } catch (Exception $e) {
@@ -155,7 +160,13 @@ class DonController
         $v->requis('date_limite', 'La date limite')
           ->date('date_limite', 'La date limite')
           ->dateNonPassee('date_limite', 'La date limite');
-        return $v->getErreurs();
+        $erreurs = $v->getErreurs();
+
+        $erreurCoord = $this->validerCoordonnees($donnees, 'latitude', 'longitude');
+        if ($erreurCoord !== '') {
+            $erreurs['coordonnees'] = $erreurCoord;
+        }
+        return $erreurs;
     }
 
     // ---------------------------------------------------------------- Règles métier
@@ -494,9 +505,15 @@ class DonController
 
         $tri = trim((string) ($donnees['tri'] ?? ''));
         if ($tri !== '') {
-            $v->dansListe('tri', ['date_asc', 'date_desc', 'stock_desc', 'stock_asc', 'produit_asc'], 'Le tri');
+            $v->dansListe('tri', ['date_asc', 'date_desc', 'stock_desc', 'stock_asc', 'produit_asc', 'distance_asc'], 'Le tri');
         }
-        return $v->getErreurs();
+        $erreurs = $v->getErreurs();
+
+        $erreurCoord = $this->validerCoordonnees($donnees, 'ma_lat', 'ma_lng');
+        if ($erreurCoord !== '') {
+            $erreurs['coordonnees'] = $erreurCoord;
+        }
+        return $erreurs;
     }
 
     // 28. Dons disponibles filtrés et triés (requête préparée + liste blanche pour ORDER BY)
@@ -536,7 +553,8 @@ class DonController
             'date_desc' => 'non_vendu.date_limite DESC',
             'stock_desc' => 'non_vendu.quantite_kg DESC',
             'stock_asc' => 'non_vendu.quantite_kg ASC',
-            'produit_asc' => 'non_vendu.produit ASC'
+            'produit_asc' => 'non_vendu.produit ASC',
+            'distance_asc' => 'non_vendu.date_limite ASC'
         ];
         $tri = trim((string) ($filtres['tri'] ?? 'date_asc'));
         $ordre = $trisAutorises[$tri] ?? $trisAutorises['date_asc'];
@@ -546,10 +564,47 @@ class DonController
         try {
             $req = $db->prepare($sql);
             $req->execute($params);
-            return $req->fetchAll(PDO::FETCH_ASSOC);
+            $dons = $req->fetchAll(PDO::FETCH_ASSOC);
         } catch (Exception $e) {
             die('Erreur : ' . $e->getMessage());
         }
+
+        $maLatTexte = trim((string) ($filtres['ma_lat'] ?? ''));
+        $maLngTexte = trim((string) ($filtres['ma_lng'] ?? ''));
+        $aPosition = ($maLatTexte !== '' && $maLngTexte !== ''
+            && is_numeric(str_replace(',', '.', $maLatTexte))
+            && is_numeric(str_replace(',', '.', $maLngTexte)));
+
+        if ($aPosition) {
+            $maLat = (float) str_replace(',', '.', $maLatTexte);
+            $maLng = (float) str_replace(',', '.', $maLngTexte);
+
+            foreach ($dons as &$don) {
+                if ($don['latitude'] !== null && $don['longitude'] !== null && $don['latitude'] !== '' && $don['longitude'] !== '') {
+                    $don['distance_km'] = $this->calculerDistanceKm($maLat, $maLng, (float) $don['latitude'], (float) $don['longitude']);
+                } else {
+                    $don['distance_km'] = null;
+                }
+            }
+            unset($don);
+
+            if ($tri === 'distance_asc') {
+                usort($dons, function ($a, $b) {
+                    if ($a['distance_km'] === null && $b['distance_km'] === null) {
+                        return 0;
+                    }
+                    if ($a['distance_km'] === null) {
+                        return 1; // les dons sans position vont à la fin
+                    }
+                    if ($b['distance_km'] === null) {
+                        return -1;
+                    }
+                    return $a['distance_km'] <=> $b['distance_km'];
+                });
+            }
+        }
+
+        return $dons;
     }
 
     // ---------------------------------------------------------------- Statistiques anti-gaspillage
@@ -1090,5 +1145,78 @@ class DonController
             'nb_envoyes' => $nbEnvoyes,
             'nb_echecs' => $nbEchecs
         ];
+    }
+
+    // ---------------------------------------------------------------- Carte des dons et tri par distance
+
+    // 47. Contrôle d'une paire de coordonnées GPS facultatives (latitude -90..90, longitude -180..180)
+    public function validerCoordonnees($donnees, $champLat = 'latitude', $champLng = 'longitude')
+    {
+        $latTexte = trim((string) ($donnees[$champLat] ?? ''));
+        $lngTexte = trim((string) ($donnees[$champLng] ?? ''));
+
+        if ($latTexte === '' && $lngTexte === '') {
+            return '';
+        }
+        if ($latTexte === '' || $lngTexte === '') {
+            return 'La latitude et la longitude doivent être renseignées ensemble.';
+        }
+
+        $latNorm = str_replace(',', '.', $latTexte);
+        $lngNorm = str_replace(',', '.', $lngTexte);
+        if (!is_numeric($latNorm) || !is_numeric($lngNorm)) {
+            return 'Les coordonnées GPS doivent être des nombres valides.';
+        }
+
+        $lat = (float) $latNorm;
+        $lng = (float) $lngNorm;
+        if ($lat < -90 || $lat > 90) {
+            return 'La latitude doit être comprise entre -90 et 90.';
+        }
+        if ($lng < -180 || $lng > 180) {
+            return 'La longitude doit être comprise entre -180 et 180.';
+        }
+
+        return '';
+    }
+
+    // 48. Calcule la distance en kilomètres entre deux points GPS (formule de Haversine)
+    //     Rayon moyen de la Terre R = 6371 km. Convertit les degrés en radians avec deg2rad(),
+    //     puis calcule l'angle central c = 2 * atan2(sqrt(a), sqrt(1 - a)) et renvoie R * c.
+    public function calculerDistanceKm($lat1, $lng1, $lat2, $lng2)
+    {
+        $rayonTerreKm = 6371.0;
+        $dLat = deg2rad((float) $lat2 - (float) $lat1);
+        $dLng = deg2rad((float) $lng2 - (float) $lng1);
+
+        $a = sin($dLat / 2) * sin($dLat / 2)
+           + cos(deg2rad((float) $lat1)) * cos(deg2rad((float) $lat2))
+           * sin($dLng / 2) * sin($dLng / 2);
+
+        $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
+        return round($rayonTerreKm * $c, 2);
+    }
+
+    // 49. Prépare les données des marqueurs JSON pour les dons ayant une position GPS
+    public function preparerMarqueursCarte(array $dons)
+    {
+        $marqueurs = [];
+        foreach ($dons as $don) {
+            if ($don['latitude'] !== null && $don['longitude'] !== null && $don['latitude'] !== '' && $don['longitude'] !== '') {
+                $marqueurs[] = [
+                    'id' => (int) $don['id'],
+                    'produit' => (string) $don['produit'],
+                    'quantite_kg' => number_format((float) $don['quantite_kg'], 2, ',', ' '),
+                    'date_limite' => date('d/m/Y', strtotime($don['date_limite'])),
+                    'agriculteur' => (string) $don['agriculteur'],
+                    'latitude' => (float) $don['latitude'],
+                    'longitude' => (float) $don['longitude'],
+                    'distance_km' => isset($don['distance_km']) && $don['distance_km'] !== null
+                        ? number_format((float) $don['distance_km'], 1, ',', ' ')
+                        : null
+                ];
+            }
+        }
+        return $marqueurs;
     }
 }

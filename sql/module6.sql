@@ -8,6 +8,8 @@ CREATE TABLE IF NOT EXISTS non_vendu (
     image VARCHAR(255) NULL,
     statut ENUM('disponible', 'epuise', 'expire') NOT NULL DEFAULT 'disponible',
     alerte_envoyee TINYINT(1) NOT NULL DEFAULT 0,
+    latitude DECIMAL(9,6) NULL,
+    longitude DECIMAL(9,6) NULL,
     id_agriculteur INT NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (id_agriculteur) REFERENCES users(id) ON DELETE CASCADE
@@ -33,3 +35,7 @@ ALTER TABLE demande ADD COLUMN IF NOT EXISTS date_retrait DATETIME NULL;
 
 -- Métier 2 : notifications par e-mail (alertes d'expiration envoyées une seule fois)
 ALTER TABLE non_vendu ADD COLUMN IF NOT EXISTS alerte_envoyee TINYINT(1) NOT NULL DEFAULT 0;
+
+-- Métier 3 : carte des dons et tri par distance (Leaflet + Haversine)
+ALTER TABLE non_vendu ADD COLUMN IF NOT EXISTS latitude DECIMAL(9,6) NULL;
+ALTER TABLE non_vendu ADD COLUMN IF NOT EXISTS longitude DECIMAL(9,6) NULL;
