@@ -38,8 +38,61 @@
     <p class="intro">Vous pouvez aussi demander une quantité sur un don précis.
         <a class="lien-action" href="index.php?action=don_mes_demandes">Voir mes demandes</a></p>
 
+    <form method="get" action="index.php" class="filtres-dons js-validate" novalidate>
+        <input type="hidden" name="action" value="don_list">
+        <div>
+            <label for="recherche">Produit ou agriculteur</label>
+            <input type="text" class="form-control" id="recherche" name="recherche"
+                   placeholder="Ex. tomates, ali..."
+                   data-label="La recherche" data-validate="longueur:1:100"
+                   value="<?= htmlspecialchars($filtres['recherche'] ?? '') ?>">
+            <?php if (isset($erreursFiltres['recherche'])) { ?>
+                <div class="invalid-feedback"><?= htmlspecialchars($erreursFiltres['recherche']) ?></div>
+            <?php } ?>
+        </div>
+        <div>
+            <label for="stock_min">Stock minimum (kg)</label>
+            <input type="text" class="form-control" id="stock_min" name="stock_min"
+                   placeholder="Ex. 10"
+                   data-label="Le stock minimum" data-validate="nombrePositifOuNul"
+                   value="<?= htmlspecialchars($filtres['stock_min'] ?? '') ?>">
+            <?php if (isset($erreursFiltres['stock_min'])) { ?>
+                <div class="invalid-feedback"><?= htmlspecialchars($erreursFiltres['stock_min']) ?></div>
+            <?php } ?>
+        </div>
+        <div>
+            <label for="date_max">Date limite max (AAAA-MM-JJ)</label>
+            <input type="text" class="form-control" id="date_max" name="date_max"
+                   placeholder="Ex. 2026-12-31"
+                   data-label="La date limite maximale" data-validate="date"
+                   value="<?= htmlspecialchars($filtres['date_max'] ?? '') ?>">
+            <?php if (isset($erreursFiltres['date_max'])) { ?>
+                <div class="invalid-feedback"><?= htmlspecialchars($erreursFiltres['date_max']) ?></div>
+            <?php } ?>
+        </div>
+        <div>
+            <label for="tri">Trier par</label>
+            <select class="form-control" id="tri" name="tri"
+                    data-label="Le tri" data-validate="dansListe:date_asc,date_desc,stock_desc,stock_asc,produit_asc">
+                <?php $triActuel = $filtres['tri'] ?? 'date_asc'; ?>
+                <option value="date_asc" <?= $triActuel === 'date_asc' ? 'selected' : '' ?>>Date limite (plus urgent)</option>
+                <option value="date_desc" <?= $triActuel === 'date_desc' ? 'selected' : '' ?>>Date limite (plus loin)</option>
+                <option value="stock_desc" <?= $triActuel === 'stock_desc' ? 'selected' : '' ?>>Stock (décroissant)</option>
+                <option value="stock_asc" <?= $triActuel === 'stock_asc' ? 'selected' : '' ?>>Stock (croissant)</option>
+                <option value="produit_asc" <?= $triActuel === 'produit_asc' ? 'selected' : '' ?>>Produit (A à Z)</option>
+            </select>
+            <?php if (isset($erreursFiltres['tri'])) { ?>
+                <div class="invalid-feedback"><?= htmlspecialchars($erreursFiltres['tri']) ?></div>
+            <?php } ?>
+        </div>
+        <div class="filtres-actions">
+            <button type="submit" class="btn btn-primary btn-sm">Filtrer</button>
+            <a class="btn btn-outline btn-sm" href="index.php?action=don_list">Réinitialiser</a>
+        </div>
+    </form>
+
     <?php if (empty($dons)) { ?>
-        <p>Aucun don disponible pour le moment.</p>
+        <p>Aucun don disponible ne correspond à vos critères.</p>
     <?php } else { ?>
         <div class="table-wrapper">
         <table class="table">

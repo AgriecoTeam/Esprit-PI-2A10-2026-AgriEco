@@ -69,7 +69,35 @@
 @keyframes confirm-apparition { from { opacity: 0; } to { opacity: 1; } }
 @keyframes confirm-monte { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: none; } }
 
+/* Filtres de recherche (don_list) */
+.filtres-dons {
+  display: grid; grid-template-columns: repeat(4, minmax(150px, 1fr)) auto;
+  gap: 0.75rem; align-items: end; margin-bottom: 1.25rem;
+  padding: 0.9rem; border-radius: 12px; background: var(--cream); border: 1px solid var(--line);
+}
+.filtres-dons > div { display: flex; flex-direction: column; }
+.filtres-dons label { font-size: 0.85rem; margin-bottom: 0.3rem; }
+.filtres-actions { display: flex; flex-direction: row !important; gap: 0.45rem; align-items: center; }
+
+/* Barre d'outils admin et statistiques */
+.dons-entete { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.dons-outils { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.stats-grille { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-top: 0.5rem; }
+.stat-carte { padding: 1rem; border-radius: 12px; background: var(--cream); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 0.25rem; }
+.stat-libelle { font-size: 0.82rem; color: var(--muted); font-weight: 600; }
+.stat-valeur { font-size: 1.45rem; color: var(--forest); }
+.stat-detail { font-size: 0.78rem; color: var(--muted); }
+.stats-deux-colonnes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; }
+.stats-barres { display: flex; flex-direction: column; gap: 0.85rem; }
+.barre-entete { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.92rem; margin-bottom: 0.3rem; }
+.barre-piste { width: 100%; height: 12px; border-radius: 999px; background: var(--cream); border: 1px solid var(--line); overflow: hidden; }
+.barre-remplissage { height: 100%; border-radius: 999px; background: #276b40; min-width: 4px; }
+.barre-secondaire { background: #8a6a12; }
+
 @media (max-width: 700px) {
   .form-grid { grid-template-columns: 1fr; }
   .form-inline { flex-wrap: wrap; }
+  .filtres-dons { grid-template-columns: 1fr; }
+  .stats-grille { grid-template-columns: 1fr 1fr; }
+  .stats-deux-colonnes { grid-template-columns: 1fr; }
 }

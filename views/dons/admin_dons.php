@@ -13,7 +13,24 @@ $libellesStatut = [
 <section class="module-dons">
 
 <div class="card">
-    <h2>Anti-gaspillage : tous les dons</h2>
+    <div class="dons-entete">
+        <div>
+            <h2>Anti-gaspillage : tous les dons</h2>
+            <?php if (!empty($statsResume)) { ?>
+                <p class="intro">
+                    <?= htmlspecialchars(number_format((float) $statsResume['kg_sauves'], 2, ',', ' ')) ?> kg sauvés ·
+                    <?= htmlspecialchars(number_format((float) $statsResume['kg_disponibles'], 2, ',', ' ')) ?> kg disponibles ·
+                    <?= htmlspecialchars((string) $statsResume['nb_acceptees']) ?>/<?= htmlspecialchars((string) $statsResume['nb_demandes']) ?> demandes acceptées
+                </p>
+            <?php } ?>
+        </div>
+        <div class="dons-outils">
+            <a class="btn btn-primary btn-sm" href="index.php?action=admin_dons_stats">Statistiques</a>
+            <a class="btn btn-outline btn-sm" href="index.php?action=admin_dons_export_csv&amp;type=dons">CSV Dons</a>
+            <a class="btn btn-outline btn-sm" href="index.php?action=admin_dons_export_csv&amp;type=demandes">CSV Demandes</a>
+            <a class="btn btn-outline btn-sm" href="index.php?action=admin_dons_export_pdf">Rapport PDF</a>
+        </div>
+    </div>
     <div class="table-wrapper">
     <table class="table">
         <tr><th></th><th>Produit</th><th>Stock (kg)</th><th>Date limite</th><th>Agriculteur</th><th>Statut</th><th></th></tr>

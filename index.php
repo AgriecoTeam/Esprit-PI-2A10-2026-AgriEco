@@ -524,7 +524,17 @@ switch ($action) {
         $authController->requireRole('association');
         requireDonCsrf($authController, $isPost, $post);
 
-        $dons = $donController->listeDonsDisponibles();
+        $filtres = [
+            'recherche' => inputString($_GET, 'recherche'),
+            'stock_min' => inputString($_GET, 'stock_min'),
+            'date_max' => inputString($_GET, 'date_max'),
+            'tri' => inputString($_GET, 'tri') ?: 'date_asc',
+        ];
+        $erreursFiltres = $donController->validerFiltresDons($filtres);
+
+        $dons = empty($erreursFiltres)
+            ? $donController->rechercherDonsDisponibles($filtres)
+            : $donController->listeDonsDisponibles();
         $produits = $donController->produitsDisponibles();
 
         render($authController, 'dons/don_list', [
@@ -532,6 +542,8 @@ switch ($action) {
             'currentPage' => 'don_list',
             'dons' => $dons,
             'produits' => $produits,
+            'filtres' => $filtres,
+            'erreursFiltres' => $erreursFiltres,
             'extraScripts' => ['public/js/validation.js'],
         ]);
         break;
@@ -801,6 +813,7 @@ switch ($action) {
 
         $dons = $donController->listeNonVendus();
         $demandes = $donController->listeDemandes();
+        $statsResume = $donController->statsResume();
 
         render($authController, 'dons/admin_dons', [
             'pageTitle' => 'Anti-gaspillage | AgriEco',
@@ -808,9 +821,45 @@ switch ($action) {
             'adminSection' => 'Anti-gaspillage',
             'dons' => $dons,
             'demandes' => $demandes,
+            'statsResume' => $statsResume,
             'extraScripts' => ['public/js/confirmation.js'],
         ], 'layout_admin');
         break;
+
+    case 'admin_dons_stats':
+
+        requireAdminAccess($authController);
+
+        $statsResume = $donController->statsResume();
+        $statsParProduit = $donController->statsParProduit();
+        $statsParAgriculteur = $donController->statsParAgriculteur();
+        $statsParAssociation = $donController->statsParAssociation();
+
+        render($authController, 'dons/admin_dons_stats', [
+            'pageTitle' => 'Statistiques anti-gaspillage | AgriEco',
+            'currentPage' => 'dons',
+            'adminSection' => 'Statistiques anti-gaspillage',
+            'statsResume' => $statsResume,
+            'statsParProduit' => $statsParProduit,
+            'statsParAgriculteur' => $statsParAgriculteur,
+            'statsParAssociation' => $statsParAssociation,
+        ], 'layout_admin');
+        break;
+
+    case 'admin_dons_export_csv':
+
+        requireAdminAccess($authController);
+
+        $type = inputString($_GET, 'type');
+        $donController->exporterCsv($type === 'demandes' ? 'demandes' : 'dons');
+        exit;
+
+    case 'admin_dons_export_pdf':
+
+        requireAdminAccess($authController);
+
+        $donController->exporterPdf('D');
+        exit;
 
     case 'admin_don_delete':
 

@@ -475,4 +475,341 @@ class DonController
             die('Erreur : ' . $e->getMessage());
         }
     }
+
+    // ---------------------------------------------------------------- Recherche, filtre et tri
+
+    // 27. Contrôle des filtres de recherche sur la liste des dons disponibles
+    public function validerFiltresDons($donnees)
+    {
+        $v = new Validator($donnees);
+        $v->longueur('recherche', 1, 100, 'La recherche');
+        $v->nombrePositifOuNul('stock_min', 'Le stock minimum');
+        $v->date('date_max', 'La date limite maximale');
+
+        $tri = trim((string) ($donnees['tri'] ?? ''));
+        if ($tri !== '') {
+            $v->dansListe('tri', ['date_asc', 'date_desc', 'stock_desc', 'stock_asc', 'produit_asc'], 'Le tri');
+        }
+        return $v->getErreurs();
+    }
+
+    // 28. Dons disponibles filtrés et triés (requête préparée + liste blanche pour ORDER BY)
+    public function rechercherDonsDisponibles($filtres = [])
+    {
+        $sql = "SELECT non_vendu.*, users.username AS agriculteur
+                FROM non_vendu
+                JOIN users ON non_vendu.id_agriculteur = users.id
+                WHERE non_vendu.statut = 'disponible'
+                  AND non_vendu.quantite_kg > 0
+                  AND non_vendu.date_limite >= CURDATE()";
+        $params = [];
+
+        $recherche = trim((string) ($filtres['recherche'] ?? ''));
+        if ($recherche !== '') {
+            $sql .= " AND (LOWER(non_vendu.produit) LIKE LOWER(:recherche_produit)
+                           OR LOWER(users.username) LIKE LOWER(:recherche_agriculteur))";
+            $motif = '%' . $recherche . '%';
+            $params['recherche_produit'] = $motif;
+            $params['recherche_agriculteur'] = $motif;
+        }
+
+        $stockMin = trim((string) ($filtres['stock_min'] ?? ''));
+        if ($stockMin !== '') {
+            $sql .= " AND non_vendu.quantite_kg >= :stock_min";
+            $params['stock_min'] = (float) str_replace(',', '.', $stockMin);
+        }
+
+        $dateMax = trim((string) ($filtres['date_max'] ?? ''));
+        if ($dateMax !== '') {
+            $sql .= " AND non_vendu.date_limite <= :date_max";
+            $params['date_max'] = $dateMax;
+        }
+
+        $trisAutorises = [
+            'date_asc' => 'non_vendu.date_limite ASC',
+            'date_desc' => 'non_vendu.date_limite DESC',
+            'stock_desc' => 'non_vendu.quantite_kg DESC',
+            'stock_asc' => 'non_vendu.quantite_kg ASC',
+            'produit_asc' => 'non_vendu.produit ASC'
+        ];
+        $tri = trim((string) ($filtres['tri'] ?? 'date_asc'));
+        $ordre = $trisAutorises[$tri] ?? $trisAutorises['date_asc'];
+        $sql .= " ORDER BY " . $ordre;
+
+        $db = Database::getConnexion();
+        try {
+            $req = $db->prepare($sql);
+            $req->execute($params);
+            return $req->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Exception $e) {
+            die('Erreur : ' . $e->getMessage());
+        }
+    }
+
+    // ---------------------------------------------------------------- Statistiques anti-gaspillage
+
+    // 29. Indicateurs globaux : kg sauvés, stock disponible, compteurs de dons et demandes
+    public function statsResume()
+    {
+        $sqlDons = "SELECT COUNT(*) AS nb_dons,
+                           COALESCE(SUM(CASE
+                               WHEN statut = 'disponible' AND quantite_kg > 0 AND date_limite >= CURDATE()
+                               THEN quantite_kg ELSE 0
+                           END), 0) AS kg_disponibles
+                    FROM non_vendu";
+        $sqlDemandes = "SELECT COUNT(*) AS nb_demandes,
+                               COALESCE(SUM(CASE WHEN statut = 'acceptee' THEN quantite_kg ELSE 0 END), 0) AS kg_sauves,
+                               COALESCE(SUM(CASE WHEN statut = 'acceptee' THEN 1 ELSE 0 END), 0) AS nb_acceptees,
+                               COALESCE(SUM(CASE WHEN statut = 'en_attente' THEN 1 ELSE 0 END), 0) AS nb_en_attente,
+                               COALESCE(SUM(CASE WHEN statut = 'refusee' THEN 1 ELSE 0 END), 0) AS nb_refusees
+                        FROM demande";
+        $db = Database::getConnexion();
+        try {
+            $reqDons = $db->prepare($sqlDons);
+            $reqDons->execute();
+            $dons = $reqDons->fetch(PDO::FETCH_ASSOC);
+
+            $reqDemandes = $db->prepare($sqlDemandes);
+            $reqDemandes->execute();
+            $demandes = $reqDemandes->fetch(PDO::FETCH_ASSOC);
+
+            $nbDemandes = (int) ($demandes['nb_demandes'] ?? 0);
+            $nbAcceptees = (int) ($demandes['nb_acceptees'] ?? 0);
+            $taux = $nbDemandes > 0 ? round(($nbAcceptees / $nbDemandes) * 100, 1) : 0;
+
+            return [
+                'nb_dons' => (int) ($dons['nb_dons'] ?? 0),
+                'kg_disponibles' => (float) ($dons['kg_disponibles'] ?? 0),
+                'nb_demandes' => $nbDemandes,
+                'kg_sauves' => (float) ($demandes['kg_sauves'] ?? 0),
+                'nb_acceptees' => $nbAcceptees,
+                'nb_en_attente' => (int) ($demandes['nb_en_attente'] ?? 0),
+                'nb_refusees' => (int) ($demandes['nb_refusees'] ?? 0),
+                'taux_acceptation' => $taux
+            ];
+        } catch (Exception $e) {
+            die('Erreur : ' . $e->getMessage());
+        }
+    }
+
+    // 30. Kg sauvés regroupés par produit (demandes acceptées)
+    public function statsParProduit()
+    {
+        $sql = "SELECT LOWER(non_vendu.produit) AS produit,
+                       SUM(demande.quantite_kg) AS kg_sauves,
+                       COUNT(demande.id) AS nb_demandes
+                FROM demande
+                JOIN non_vendu ON demande.id_non_vendu = non_vendu.id
+                WHERE demande.statut = 'acceptee'
+                GROUP BY LOWER(non_vendu.produit)
+                ORDER BY kg_sauves DESC";
+        $db = Database::getConnexion();
+        try {
+            $req = $db->prepare($sql);
+            $req->execute();
+            return $req->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Exception $e) {
+            die('Erreur : ' . $e->getMessage());
+        }
+    }
+
+    // 31. Kg sauvés regroupés par agriculteur (double jointure + GROUP BY)
+    public function statsParAgriculteur()
+    {
+        $sql = "SELECT users.username AS agriculteur,
+                       SUM(demande.quantite_kg) AS kg_sauves,
+                       COUNT(demande.id) AS nb_demandes
+                FROM demande
+                JOIN non_vendu ON demande.id_non_vendu = non_vendu.id
+                JOIN users ON non_vendu.id_agriculteur = users.id
+                WHERE demande.statut = 'acceptee'
+                GROUP BY users.id, users.username
+                ORDER BY kg_sauves DESC";
+        $db = Database::getConnexion();
+        try {
+            $req = $db->prepare($sql);
+            $req->execute();
+            return $req->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Exception $e) {
+            die('Erreur : ' . $e->getMessage());
+        }
+    }
+
+    // 32. Kg sauvés regroupés par association
+    public function statsParAssociation()
+    {
+        $sql = "SELECT users.username AS association,
+                       SUM(demande.quantite_kg) AS kg_sauves,
+                       COUNT(demande.id) AS nb_demandes
+                FROM demande
+                JOIN users ON demande.id_association = users.id
+                WHERE demande.statut = 'acceptee'
+                GROUP BY users.id, users.username
+                ORDER BY kg_sauves DESC";
+        $db = Database::getConnexion();
+        try {
+            $req = $db->prepare($sql);
+            $req->execute();
+            return $req->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Exception $e) {
+            die('Erreur : ' . $e->getMessage());
+        }
+    }
+
+    // ---------------------------------------------------------------- Export CSV et PDF
+
+    // 33. Nettoie une cellule CSV contre l'injection de formule Excel
+    private function celluleCsv($valeur)
+    {
+        $texte = (string) $valeur;
+        if ($texte !== '' && in_array($texte[0], ['=', '+', '-', '@'], true)) {
+            return "'" . $texte;
+        }
+        return $texte;
+    }
+
+    // 34. Export CSV des dons ou des demandes (BOM UTF-8 + séparateur ;)
+    public function exporterCsv($type)
+    {
+        $estDemandes = ($type === 'demandes');
+        $nomFichier = ($estDemandes ? 'agrieco_demandes_' : 'agrieco_dons_') . date('Y-m-d') . '.csv';
+
+        header('Content-Type: text/csv; charset=UTF-8');
+        header('Content-Disposition: attachment; filename="' . $nomFichier . '"');
+
+        $sortie = fopen('php://output', 'w');
+        fwrite($sortie, "\xEF\xBB\xBF");
+
+        if ($estDemandes) {
+            fputcsv($sortie, ['ID', 'Produit', 'Association', 'Quantite (kg)', 'Statut', 'Date demande'], ';');
+            foreach ($this->listeDemandes() as $demande) {
+                fputcsv($sortie, [
+                    $demande['id'],
+                    $this->celluleCsv($demande['produit']),
+                    $this->celluleCsv($demande['association']),
+                    number_format((float) $demande['quantite_kg'], 2, ',', ''),
+                    $demande['statut'],
+                    $demande['date_demande']
+                ], ';');
+            }
+        } else {
+            fputcsv($sortie, ['ID', 'Produit', 'Stock (kg)', 'Date limite', 'Agriculteur', 'Statut'], ';');
+            foreach ($this->listeNonVendus() as $don) {
+                fputcsv($sortie, [
+                    $don['id'],
+                    $this->celluleCsv($don['produit']),
+                    number_format((float) $don['quantite_kg'], 2, ',', ''),
+                    $don['date_limite'],
+                    $this->celluleCsv($don['agriculteur']),
+                    $don['statut']
+                ], ';');
+            }
+        }
+
+        fclose($sortie);
+    }
+
+    // 35. Convertit un texte UTF-8 en Windows-1252 pour les accents dans FPDF
+    private function pdfTexte($texte)
+    {
+        $converti = iconv('UTF-8', 'windows-1252//TRANSLIT', (string) $texte);
+        return $converti !== false ? $converti : (string) $texte;
+    }
+
+    // 36. Génère le rapport PDF anti-gaspillage (FPDF sans Composer)
+    public function exporterPdf($destination = 'D')
+    {
+        require_once __DIR__ . '/../libs/fpdf/fpdf.php';
+
+        $stats = $this->statsResume();
+        $dons = $this->listeNonVendus();
+        $demandes = $this->listeDemandes();
+
+        $libellesStatut = [
+            'disponible' => 'Disponible',
+            'epuise' => 'Épuisé',
+            'expire' => 'Expiré',
+            'en_attente' => 'En attente',
+            'acceptee' => 'Acceptée',
+            'refusee' => 'Refusée'
+        ];
+
+        $pdf = new FPDF('P', 'mm', 'A4');
+        $pdf->SetAutoPageBreak(true, 15);
+        $pdf->AddPage();
+
+        // En-tête
+        $pdf->SetFont('Helvetica', 'B', 16);
+        $pdf->SetTextColor(39, 107, 64);
+        $pdf->Cell(0, 10, $this->pdfTexte('AgriEco - Rapport Anti-gaspillage'), 0, 1, 'L');
+        $pdf->SetFont('Helvetica', '', 10);
+        $pdf->SetTextColor(100, 100, 100);
+        $pdf->Cell(0, 6, $this->pdfTexte('Généré le ' . date('d/m/Y à H:i')), 0, 1, 'L');
+        $pdf->Ln(4);
+
+        // Résumé des statistiques
+        $pdf->SetTextColor(0, 0, 0);
+        $pdf->SetFont('Helvetica', 'B', 12);
+        $pdf->Cell(0, 8, $this->pdfTexte('Résumé des indicateurs'), 0, 1);
+        $pdf->SetFont('Helvetica', '', 10);
+        $pdf->Cell(95, 7, $this->pdfTexte('Quantité sauvée : ' . number_format($stats['kg_sauves'], 2, ',', ' ') . ' kg'), 1, 0);
+        $pdf->Cell(95, 7, $this->pdfTexte('Stock disponible : ' . number_format($stats['kg_disponibles'], 2, ',', ' ') . ' kg'), 1, 1);
+        $pdf->Cell(95, 7, $this->pdfTexte('Nombre de dons : ' . $stats['nb_dons']), 1, 0);
+        $pdf->Cell(95, 7, $this->pdfTexte('Demandes : ' . $stats['nb_demandes'] . ' (' . $stats['taux_acceptation'] . ' % acceptées)'), 1, 1);
+        $pdf->Ln(6);
+
+        // Tableau des dons
+        $pdf->SetFont('Helvetica', 'B', 12);
+        $pdf->Cell(0, 8, $this->pdfTexte('Liste des dons'), 0, 1);
+        $pdf->SetFillColor(228, 239, 231);
+        $pdf->SetFont('Helvetica', 'B', 9);
+        $pdf->Cell(55, 7, $this->pdfTexte('Produit'), 1, 0, 'L', true);
+        $pdf->Cell(30, 7, $this->pdfTexte('Stock (kg)'), 1, 0, 'R', true);
+        $pdf->Cell(30, 7, $this->pdfTexte('Date limite'), 1, 0, 'C', true);
+        $pdf->Cell(45, 7, $this->pdfTexte('Agriculteur'), 1, 0, 'L', true);
+        $pdf->Cell(30, 7, $this->pdfTexte('Statut'), 1, 1, 'C', true);
+
+        $pdf->SetFont('Helvetica', '', 9);
+        if (empty($dons)) {
+            $pdf->Cell(190, 7, $this->pdfTexte('Aucun don enregistré.'), 1, 1, 'C');
+        } else {
+            foreach ($dons as $don) {
+                $statut = $libellesStatut[$don['statut']] ?? $don['statut'];
+                $pdf->Cell(55, 7, $this->pdfTexte($don['produit']), 1, 0);
+                $pdf->Cell(30, 7, $this->pdfTexte(number_format((float) $don['quantite_kg'], 2, ',', ' ')), 1, 0, 'R');
+                $pdf->Cell(30, 7, $this->pdfTexte(date('d/m/Y', strtotime($don['date_limite']))), 1, 0, 'C');
+                $pdf->Cell(45, 7, $this->pdfTexte($don['agriculteur']), 1, 0);
+                $pdf->Cell(30, 7, $this->pdfTexte($statut), 1, 1, 'C');
+            }
+        }
+        $pdf->Ln(6);
+
+        // Tableau des demandes
+        $pdf->SetFont('Helvetica', 'B', 12);
+        $pdf->Cell(0, 8, $this->pdfTexte('Liste des demandes'), 0, 1);
+        $pdf->SetFillColor(228, 239, 231);
+        $pdf->SetFont('Helvetica', 'B', 9);
+        $pdf->Cell(55, 7, $this->pdfTexte('Produit'), 1, 0, 'L', true);
+        $pdf->Cell(50, 7, $this->pdfTexte('Association'), 1, 0, 'L', true);
+        $pdf->Cell(30, 7, $this->pdfTexte('Quantité (kg)'), 1, 0, 'R', true);
+        $pdf->Cell(25, 7, $this->pdfTexte('Statut'), 1, 0, 'C', true);
+        $pdf->Cell(30, 7, $this->pdfTexte('Date'), 1, 1, 'C', true);
+
+        $pdf->SetFont('Helvetica', '', 9);
+        if (empty($demandes)) {
+            $pdf->Cell(190, 7, $this->pdfTexte('Aucune demande enregistrée.'), 1, 1, 'C');
+        } else {
+            foreach ($demandes as $demande) {
+                $statut = $libellesStatut[$demande['statut']] ?? $demande['statut'];
+                $pdf->Cell(55, 7, $this->pdfTexte($demande['produit']), 1, 0);
+                $pdf->Cell(50, 7, $this->pdfTexte($demande['association']), 1, 0);
+                $pdf->Cell(30, 7, $this->pdfTexte(number_format((float) $demande['quantite_kg'], 2, ',', ' ')), 1, 0, 'R');
+                $pdf->Cell(25, 7, $this->pdfTexte($statut), 1, 0, 'C');
+                $pdf->Cell(30, 7, $this->pdfTexte(date('d/m/Y', strtotime($demande['date_demande']))), 1, 1, 'C');
+            }
+        }
+
+        $nomFichier = 'agrieco_rapport_dons_' . date('Y-m-d') . '.pdf';
+        return $pdf->Output($destination, $nomFichier);
+    }
 }
