@@ -26,7 +26,7 @@ $hasPasswordError = isset($errors['password']);
             </div>
         <?php endif; ?>
 
-        <form method="post" action="<?= BASE_URL ?>/index.php?action=login">
+        <form method="post" action="<?= BASE_URL ?>/index.php?action=login" novalidate>
             <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
 
             <div class="form-group">
@@ -43,6 +43,7 @@ $hasPasswordError = isset($errors['password']);
                     required
                     autofocus
                 >
+                <div class="field-error" aria-live="polite"><?= $esc($errors['email'] ?? '') ?></div>
             </div>
 
             <div class="form-group">
@@ -56,6 +57,7 @@ $hasPasswordError = isset($errors['password']);
                     <?= $hasPasswordError ? 'aria-invalid="true"' : '' ?>
                     required
                 >
+                <div class="field-error" aria-live="polite"><?= $esc($errors['password'] ?? '') ?></div>
             </div>
 
             <button type="submit" class="btn btn-primary btn-block">Log in</button>

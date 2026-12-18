@@ -26,7 +26,7 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
             </div>
         <?php endif; ?>
 
-        <form method="post" action="<?= BASE_URL ?>/index.php?action=register">
+        <form method="post" action="<?= BASE_URL ?>/index.php?action=register" novalidate>
             <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
 
             <div class="form-group">
@@ -46,6 +46,7 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                     autofocus
                 >
                 <p class="form-hint">3 to 50 characters: letters, numbers, dots, hyphens and underscores.</p>
+                <div class="field-error" aria-live="polite"><?= $esc($errors['username'] ?? '') ?></div>
             </div>
 
             <div class="form-group">
@@ -61,6 +62,7 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                     <?= $ariaInvalid('email') ?>
                     required
                 >
+                <div class="field-error" aria-live="polite"><?= $esc($errors['email'] ?? '') ?></div>
             </div>
 
             <fieldset class="form-group" style="border:0;padding:0;margin:0 0 1.2rem;">
@@ -80,6 +82,7 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                         </div>
                     <?php endforeach; ?>
                 </div>
+                <div class="field-error" aria-live="polite"><?= $esc($errors['role'] ?? '') ?></div>
             </fieldset>
 
             <div class="form-row">
@@ -95,6 +98,7 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                         <?= $ariaInvalid('password') ?>
                         required
                     >
+                    <div class="field-error" aria-live="polite"><?= $esc($errors['password'] ?? '') ?></div>
                 </div>
 
                 <div class="form-group">
@@ -109,6 +113,7 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                         <?= $ariaInvalid('password_confirm') ?>
                         required
                     >
+                    <div class="field-error" aria-live="polite"><?= $esc($errors['password_confirm'] ?? '') ?></div>
                 </div>
             </div>
             <p class="form-hint mb-2">At least 8 characters, with an uppercase letter, a lowercase letter and a digit.</p>

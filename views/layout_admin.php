@@ -6,6 +6,14 @@ $adminRole = (string) ($_SESSION['role'] ?? '');
 $adminCanWrite = (int) ($_SESSION['can_write'] ?? 0) === 1;
 require __DIR__ . '/partials/head.php';
 ?>
+<?php if (!empty($flash['message'])): ?>
+    <div class="ae-toast-container" aria-live="polite" aria-atomic="true">
+        <div class="ae-toast ae-toast-<?= htmlspecialchars((string) ($flash['type'] ?? 'info'), ENT_QUOTES, 'UTF-8') ?>" role="status">
+            <span><?= htmlspecialchars((string) $flash['message'], ENT_QUOTES, 'UTF-8') ?></span>
+            <button type="button" class="ae-toast-close" aria-label="Dismiss notification">&times;</button>
+        </div>
+    </div>
+<?php endif; ?>
 <div class="admin-shell">
     <aside class="admin-sidebar" aria-label="Back office navigation">
         <div class="admin-brand">
@@ -19,9 +27,15 @@ require __DIR__ . '/partials/head.php';
         <nav class="admin-nav">
             <a class="admin-link<?= $currentPage === 'admin' ? ' active' : '' ?>"<?= $currentPage === 'admin' ? ' aria-current="page"' : '' ?> href="<?= BASE_URL ?>/index.php?action=admin">Dashboard</a>
             <a class="admin-link<?= $currentPage === 'users' ? ' active' : '' ?>"<?= $currentPage === 'users' ? ' aria-current="page"' : '' ?> href="<?= BASE_URL ?>/index.php?action=users">Users</a>
+            <a class="admin-link<?= $currentPage === 'admin_events' ? ' active' : '' ?>"<?= $currentPage === 'admin_events' ? ' aria-current="page"' : '' ?> href="<?= BASE_URL ?>/index.php?action=admin_events">
+                <span>Events</span>
+                <?php if (isset($pendingEventsCount) && (int) $pendingEventsCount > 0): ?>
+                    <span class="ev-sidebar-badge"><?= (int) $pendingEventsCount ?></span>
+                <?php endif; ?>
+            </a>
             <a class="admin-link" href="<?= BASE_URL ?>/index.php?action=home">Front Office</a>
         </nav>
-        <form class="admin-logout-form" method="post" action="<?= BASE_URL ?>/index.php?action=logout">
+        <form class="admin-logout-form" method="post" action="<?= BASE_URL ?>/index.php?action=logout" novalidate>
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string) ($csrfToken ?? ''), ENT_QUOTES, 'UTF-8') ?>">
             <button type="submit" class="admin-link">Logout</button>
         </form>
@@ -38,15 +52,11 @@ require __DIR__ . '/partials/head.php';
                 <?php endif; ?>
             </div>
         </header>
-        <main class="admin-content" id="main-content">
-            <?php if (!empty($flash['message'])): ?>
-                <div class="alert alert-<?= htmlspecialchars((string) ($flash['type'] ?? 'info'), ENT_QUOTES, 'UTF-8') ?>" role="alert">
-                    <?= htmlspecialchars((string) $flash['message'], ENT_QUOTES, 'UTF-8') ?>
-                </div>
-            <?php endif; ?>
+        <main class="admin-content ae-main-enter" id="main-content">
             <?= $content ?? '' ?>
         </main>
     </div>
 </div>
 <?php
+require __DIR__ . '/partials/delete_modal.php';
 require __DIR__ . '/partials/scripts.php';
