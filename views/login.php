@@ -26,23 +26,24 @@ $hasPasswordError = isset($errors['password']);
             </div>
         <?php endif; ?>
 
-        <form method="post" action="<?= BASE_URL ?>/index.php?action=login" class="js-validate" novalidate>
+        <form method="post" action="<?= BASE_URL ?>/index.php?action=login" novalidate>
             <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
 
             <div class="form-group">
                 <label for="email">Email address</label>
                 <input
-                    type="text"
+                    type="email"
                     id="email"
                     name="email"
-                    data-label="L'email"
-                    data-validate="requis|email|longueur:5:150"
                     class="form-control<?= $hasEmailError ? ' is-invalid' : '' ?>"
                     value="<?= $esc($old['email'] ?? '') ?>"
+                    maxlength="150"
                     autocomplete="email"
                     <?= $hasEmailError ? 'aria-invalid="true"' : '' ?>
+                    required
                     autofocus
                 >
+                <div class="field-error" aria-live="polite"><?= $esc($errors['email'] ?? '') ?></div>
             </div>
 
             <div class="form-group">
@@ -51,12 +52,12 @@ $hasPasswordError = isset($errors['password']);
                     type="password"
                     id="password"
                     name="password"
-                    data-label="Le mot de passe"
-                    data-validate="requis"
                     class="form-control<?= $hasPasswordError ? ' is-invalid' : '' ?>"
                     autocomplete="current-password"
                     <?= $hasPasswordError ? 'aria-invalid="true"' : '' ?>
+                    required
                 >
+                <div class="field-error" aria-live="polite"><?= $esc($errors['password'] ?? '') ?></div>
             </div>
 
             <button type="submit" class="btn btn-primary btn-block">Log in</button>
@@ -68,5 +69,3 @@ $hasPasswordError = isset($errors['password']);
         </p>
     </div>
 </section>
-
-<script src="<?= BASE_URL ?>/public/js/validation.js"></script>

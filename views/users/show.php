@@ -10,10 +10,10 @@ $canDelete = (bool) ($canDelete ?? false);
 $deleteBlockReason = (string) ($deleteBlockReason ?? '');
 $currentAdminId = (int) ($_SESSION['user_id'] ?? 0);
 ?>
-<div class="flex flex-between mb-3">
+<div class="page-header">
     <div>
-        <h1 class="mb-0">User Details</h1>
-        <p class="text-muted mb-0">Account #<?= $esc($userId) ?> — <?= $esc($user->getUsername()) ?></p>
+        <h1>User Details</h1>
+        <p class="text-muted">Account #<?= $esc($userId) ?> — <?= $esc($user->getUsername()) ?></p>
     </div>
     <a class="btn btn-outline" href="<?= BASE_URL ?>/index.php?action=users">Back to Users</a>
 </div>
@@ -64,7 +64,7 @@ $currentAdminId = (int) ($_SESSION['user_id'] ?? 0);
     <div class="flex mt-3">
         <a class="btn btn-secondary" href="<?= BASE_URL ?>/index.php?action=users_edit&amp;id=<?= $esc($userId) ?>">Edit User</a>
 
-        <form class="inline-form" method="post" action="<?= BASE_URL ?>/index.php?action=users_toggle_status">
+        <form class="inline-form" method="post" action="<?= BASE_URL ?>/index.php?action=users_toggle_status" novalidate>
             <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
             <input type="hidden" name="user_id" value="<?= $esc($userId) ?>">
             <input type="hidden" name="redirect_to" value="show">
@@ -76,7 +76,21 @@ $currentAdminId = (int) ($_SESSION['user_id'] ?? 0);
         </form>
 
         <?php if ($canDelete): ?>
-            <a class="btn btn-danger" href="<?= BASE_URL ?>/index.php?action=users_delete&amp;id=<?= $esc($userId) ?>">Delete User</a>
+            <a
+                class="btn btn-danger"
+                href="<?= BASE_URL ?>/index.php?action=users_delete&amp;id=<?= $esc($userId) ?>"
+                data-delete-trigger
+                data-entity="user"
+                data-action="<?= BASE_URL ?>/index.php?action=users_destroy&amp;id=<?= $esc($userId) ?>"
+                data-id-field="id"
+                data-id="<?= $esc($userId) ?>"
+                data-name="<?= $esc($user->getUsername()) ?>"
+                data-email="<?= $esc($user->getEmail()) ?>"
+                data-role="<?= $esc($userRole) ?>"
+                data-status="<?= $userCanWrite ? 'Read &amp; Write' : 'Read only' ?>"
+                data-status-class="<?= $userCanWrite ? 'badge-write' : 'badge-readonly' ?>"
+                data-csrf="<?= $esc($csrfToken ?? '') ?>"
+            >Delete User</a>
         <?php endif; ?>
     </div>
 </article>

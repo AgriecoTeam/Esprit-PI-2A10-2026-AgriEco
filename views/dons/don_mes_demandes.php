@@ -68,4 +68,3 @@ $libellesStatut = [
 
 </section>
 
-<script src="public/js/confirmation.js"></script>

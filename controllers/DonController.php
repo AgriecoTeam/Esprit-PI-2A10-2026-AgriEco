@@ -60,11 +60,12 @@ class DonController
         }
     }
 
-    // 4. Modifier un don
+    // 4. Modifier un don (si la date limite change, l'alerte d'expiration pourra être renvoyée)
     public function updateNonVendu($nonVendu, $id)
     {
         $sql = "UPDATE non_vendu
-                SET produit = :produit, quantite_kg = :quantite_kg,
+                SET alerte_envoyee = CASE WHEN date_limite = :nouvelle_date THEN alerte_envoyee ELSE 0 END,
+                    produit = :produit, quantite_kg = :quantite_kg,
                     date_limite = :date_limite, statut = :statut, image = :image,
                     latitude = :latitude, longitude = :longitude
                 WHERE id = :id";
@@ -74,6 +75,7 @@ class DonController
             $req->execute([
                 'produit' => $nonVendu->getProduit(),
                 'quantite_kg' => $nonVendu->getQuantiteKg(),
+                'nouvelle_date' => $nonVendu->getDateLimite(),
                 'date_limite' => $nonVendu->getDateLimite(),
                 'statut' => $nonVendu->getStatut(),
                 'image' => $nonVendu->getImage(),
