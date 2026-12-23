@@ -119,3 +119,8 @@
   .stats-grille { grid-template-columns: 1fr 1fr; }
   .stats-deux-colonnes { grid-template-columns: 1fr; }
 }
+
+/* Page « Mes notifications » */
+.notification { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.8rem 1rem; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 0.6rem; }
+.notification form { margin: 0; }
+.notification-non-lue { background: #e4efe7; border-color: var(--leaf); font-weight: 700; }

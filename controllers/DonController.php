@@ -444,6 +444,7 @@ class DonController
             $prise = min($reste, (float) $don['quantite_kg']);
             $parts[] = [
                 'id_non_vendu' => $don['id'],
+                'id_agriculteur' => $don['id_agriculteur'],
                 'agriculteur' => $don['agriculteur'],
                 'quantite_kg' => $prise
             ];

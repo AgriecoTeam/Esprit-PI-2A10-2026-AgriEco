@@ -87,6 +87,7 @@ require_once __DIR__ . '/controllers/UserController.php';
 require_once __DIR__ . '/controllers/EventCategoryController.php';
 require_once __DIR__ . '/controllers/EventController.php';
 require_once __DIR__ . '/controllers/DonController.php';
+require_once __DIR__ . '/controllers/NotificationController.php';
 
 function redirect(string $action, array $params = []): void
 {
@@ -145,6 +146,12 @@ function render(AuthController $authController, string $view, array $data = [], 
         }
     }
 
+    // cloche du menu : nombre de notifications non lues de l'utilisateur connecté
+    global $notificationController;
+    $data['nbNotifications'] = isset($_SESSION['user_id'])
+        ? $notificationController->compterNonLues((int) $_SESSION['user_id'])
+        : 0;
+
     if (!array_key_exists('flash', $data)) {
         $data['flash'] = $_SESSION['flash'] ?? null;
     }
@@ -173,6 +180,7 @@ try {
     $eventCategoryController = new EventCategoryController($authController);
     $eventController = new EventController($authController);
     $donController = new DonController();
+    $notificationController = new NotificationController();
 } catch (RuntimeException $e) {
     http_response_code(500);
     exit('Service temporarily unavailable.');
@@ -1453,6 +1461,13 @@ switch ($action) {
                 $idAssociation
             );
             $donController->addDemande($demande);
+            $notificationController->addNotification(new NotificationModel(
+                null,
+                $_SESSION['username'] . ' demande ' . $demande->getQuantiteKg() . ' kg de ' . $don['produit'] . '.',
+                'don_suivi',
+                0,
+                (int) $don['id_agriculteur']
+            ));
             setFlash('success', 'Votre demande a bien été envoyée.');
         } else {
             setFlash('error', implode(' ', $erreurs));
@@ -1487,6 +1502,13 @@ switch ($action) {
                 $details = [];
                 foreach ($resultat['parts'] as $part) {
                     $details[] = $part['quantite_kg'] . ' kg chez ' . $part['agriculteur'];
+                    $notificationController->addNotification(new NotificationModel(
+                        null,
+                        $_SESSION['username'] . ' demande ' . $part['quantite_kg'] . ' kg de ' . $produit . '.',
+                        'don_suivi',
+                        0,
+                        (int) $part['id_agriculteur']
+                    ));
                 }
                 $message = 'Demande envoyée : ' . implode(', ', $details) . '.';
 
@@ -1578,6 +1600,13 @@ switch ($action) {
                     setFlash('error', 'Stock insuffisant pour accepter.');
                 } else {
                     $codeRetrait = $donController->accepterDemande($demande, $don);
+                    $notificationController->addNotification(new NotificationModel(
+                        null,
+                        'Demande acceptée : ' . $don['produit'] . ' chez ' . $_SESSION['username'] . '. Votre bon de retrait est prêt.',
+                        'don_mes_demandes',
+                        0,
+                        (int) $demande['id_association']
+                    ));
                     if ($donController->notifierAcceptation($demande['id'], $codeRetrait)) {
                         setFlash('success', 'Demande acceptée, stock mis à jour et e-mail envoyé.');
                     } else {
@@ -1586,8 +1615,15 @@ switch ($action) {
                 }
             } else {
                 $donController->refuserDemande($demande['id']);
+                $notificationController->addNotification(new NotificationModel(
+                    null,
+                    'Demande refusée : ' . $don['produit'] . ' chez ' . $_SESSION['username'] . '.',
+                    'don_mes_demandes',
+                    0,
+                    (int) $demande['id_association']
+                ));
                 if ($donController->notifierRefus($demande['id'])) {
-                    setFlash('success', 'Demande refusée et notification envoyée.');
+                    setFlash('success', 'Demande refusée et e-mail envoyé.');
                 } else {
                     setFlash('warning', "Demande refusée, mais l'e-mail n'a pas pu être envoyé.");
                 }
@@ -1624,6 +1660,16 @@ switch ($action) {
         }
 
         $resultat = $donController->confirmerRetrait($post['code_retrait'], (int) $_SESSION['user_id']);
+        if ($resultat['succes']) {
+            $demande = $donController->getDemandeParCode($post['code_retrait']);
+            $notificationController->addNotification(new NotificationModel(
+                null,
+                'Retrait confirmé : ' . $demande['produit'] . ' chez ' . $_SESSION['username'] . '.',
+                'don_mes_demandes',
+                0,
+                (int) $demande['id_association']
+            ));
+        }
         setFlash($resultat['succes'] ? 'success' : 'error', $resultat['message']);
         redirect('don_suivi');
 
@@ -1763,13 +1809,27 @@ switch ($action) {
             redirect('admin_dons');
         }
 
+        $donsAlertes = $donController->donsProchesExpiration();
         $bilan = $donController->envoyerAlertesExpiration();
+
+        // notification dans le site, même si l'e-mail échoue ; le don est alors marqué comme alerté
+        foreach ($donsAlertes as $don) {
+            $notificationController->addNotification(new NotificationModel(
+                null,
+                'Votre don ' . $don['produit'] . ' expire le ' . date('d/m/Y', strtotime($don['date_limite'])) . '.',
+                'don_suivi',
+                0,
+                (int) $don['id_agriculteur']
+            ));
+        }
+        $donController->marquerDonsAlertes(array_column($donsAlertes, 'id'));
+
         if ($bilan['nb_dons'] === 0) {
             setFlash('info', "Aucun don disponible n'expire dans les 2 prochains jours (ou déjà alerté).");
         } elseif ($bilan['nb_echecs'] > 0) {
             setFlash(
                 'warning',
-                'Alertes envoyées : ' . $bilan['nb_envoyes'] . ', échecs SMTP : ' . $bilan['nb_echecs'] . '.'
+                'Agriculteurs prévenus dans le site. E-mails envoyés : ' . $bilan['nb_envoyes'] . ', échecs : ' . $bilan['nb_echecs'] . '.'
             );
         } else {
             setFlash(
@@ -1813,6 +1873,45 @@ switch ($action) {
         }
 
         redirect('admin_dons');
+
+    // ------------------------------------------------ Notifications dans le site
+    case 'notifications':     // GET : la liste ; POST : tout marquer comme lu
+
+        if (!$authController->isAuthenticated()) {
+            redirect('login');
+        }
+        requireDonCsrf($authController, $isPost, $post);
+
+        $idUser = (int) $_SESSION['user_id'];
+
+        if ($isPost) {
+            $notificationController->marquerToutesLues($idUser);
+            redirect('notifications');
+        }
+
+        render($authController, 'notifications', [
+            'pageTitle' => 'Mes notifications | AgriEco',
+            'currentPage' => 'notifications',
+            'notifications' => $notificationController->listeNotifications($idUser),
+        ]);
+        break;
+
+    case 'notification_ouvrir':     // marque UNE notification comme lue, puis ouvre la page concernée
+
+        if (!$authController->isAuthenticated()) {
+            redirect('login');
+        }
+        requireDonCsrf($authController, $isPost, $post);
+
+        $idUser = (int) $_SESSION['user_id'];
+        $notification = $notificationController->getNotification((int) ($post['id_notification'] ?? 0), $idUser);
+
+        if (!$notification) {
+            redirect('notifications');
+        }
+
+        $notificationController->marquerLue($notification['id'], $idUser);
+        redirect($notification['page']);
 
     default:
         http_response_code(404);

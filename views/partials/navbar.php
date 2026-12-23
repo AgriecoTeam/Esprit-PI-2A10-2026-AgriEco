@@ -53,6 +53,17 @@ $navAttrs = static function (string $page, string $extraClass = '') use ($curren
                     <li><a <?= $navAttrs('admin') ?> href="<?= BASE_URL ?>/index.php?action=admin">Admin Panel</a></li>
                 <?php endif; ?>
 
+                <li>
+                    <a <?= $navAttrs('notifications') ?> href="<?= BASE_URL ?>/index.php?action=notifications" aria-label="Notifications" title="Notifications">
+                        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+                            <path fill="currentColor" d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm7-6v-5c0-3.1-1.6-5.6-4.5-6.300V4a2.500 2.500 0 0 0-5 0v.700C6.600 5.400 5 7.900 5 11v5l-2 2v1h18v-1z"/>
+                        </svg>
+                        <?php if (($nbNotifications ?? 0) > 0): ?>
+                            <span class="ev-sidebar-badge"><?= (int) $nbNotifications ?></span>
+                        <?php endif; ?>
+                    </a>
+                </li>
+
                 <li class="nav-avatar-wrap">
                     <button
                         type="button"

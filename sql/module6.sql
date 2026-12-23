@@ -39,3 +39,14 @@ ALTER TABLE non_vendu ADD COLUMN IF NOT EXISTS alerte_envoyee TINYINT(1) NOT NUL
 -- Métier 3 : carte des dons et tri par distance (Leaflet + Haversine)
 ALTER TABLE non_vendu ADD COLUMN IF NOT EXISTS latitude DECIMAL(9,6) NULL;
 ALTER TABLE non_vendu ADD COLUMN IF NOT EXISTS longitude DECIMAL(9,6) NULL;
+
+-- Notifications dans le site (cloche du menu)
+CREATE TABLE IF NOT EXISTS notification (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    message VARCHAR(255) NOT NULL,
+    page VARCHAR(50) NOT NULL,
+    lue TINYINT(1) NOT NULL DEFAULT 0,
+    date_creation TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    id_user INT NOT NULL,
+    FOREIGN KEY (id_user) REFERENCES users(id) ON DELETE CASCADE
+);
