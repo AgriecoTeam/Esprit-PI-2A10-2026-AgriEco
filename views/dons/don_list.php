@@ -58,9 +58,13 @@
 </div>
 
 <div class="card">
-    <h2>Dons disponibles</h2>
-    <p class="intro">Vous pouvez aussi demander une quantité sur un don précis.
-        <a class="lien-action" href="index.php?action=don_mes_demandes">Voir mes demandes</a></p>
+    <div class="dons-entete">
+        <div>
+            <h2>Dons disponibles</h2>
+            <p class="intro">Vous pouvez aussi demander une quantité sur un don précis.</p>
+        </div>
+        <a class="btn btn-outline" href="index.php?action=don_mes_demandes">Voir mes demandes</a>
+    </div>
 
     <form method="get" action="index.php" id="form-filtres-dons" class="filtres-dons js-validate" novalidate>
         <input type="hidden" name="action" value="don_list">

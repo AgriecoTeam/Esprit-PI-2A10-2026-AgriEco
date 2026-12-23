@@ -14,9 +14,13 @@ $libellesStatut = [
 <section class="container section module-dons">
 
 <div class="card">
-    <h2>Mes demandes</h2>
-    <p class="intro">Suivez la réponse de chaque agriculteur. Une demande encore en attente peut être annulée.</p>
-    <p><a class="lien-action" href="index.php?action=don_list">+ Faire une nouvelle demande</a></p>
+    <div class="dons-entete">
+        <div>
+            <h2>Mes demandes</h2>
+            <p class="intro">Suivez la réponse de chaque agriculteur. Une demande encore en attente peut être annulée.</p>
+        </div>
+        <a class="btn btn-primary" href="index.php?action=don_list">+ Nouvelle demande</a>
+    </div>
 
     <?php if (empty($mesDemandes)) { ?>
         <p>Vous n'avez encore envoyé aucune demande.</p>

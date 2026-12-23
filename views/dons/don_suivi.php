@@ -29,8 +29,10 @@ $libellesStatut = [
 </div>
 
 <div class="card">
-    <h2>Mes dons</h2>
-    <p><a class="lien-action" href="index.php?action=don_propose">+ Proposer un nouveau don</a></p>
+    <div class="dons-entete">
+        <h2>Mes dons</h2>
+        <a class="btn btn-primary" href="index.php?action=don_propose">+ Proposer un don</a>
+    </div>
 
     <div class="table-wrapper">
     <table class="table">
@@ -42,7 +44,7 @@ $libellesStatut = [
                 <td><?= htmlspecialchars(number_format((float) $don['quantite_kg'], 2, ',', ' ')) ?> kg</td>
                 <td><?= htmlspecialchars(date('d/m/Y', strtotime($don['date_limite']))) ?></td>
                 <td><span class="statut statut-<?= htmlspecialchars($don['statut']) ?>"><?= htmlspecialchars($libellesStatut[$don['statut']] ?? $don['statut']) ?></span></td>
-                <td><a class="lien-action" href="index.php?action=don_modifier&amp;id=<?= htmlspecialchars($don['id']) ?>">Modifier</a></td>
+                <td><a class="btn btn-outline btn-sm" href="index.php?action=don_modifier&amp;id=<?= htmlspecialchars($don['id']) ?>">Modifier</a></td>
             </tr>
         <?php } ?>
     </table>
