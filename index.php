@@ -74,7 +74,10 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-const BASE_URL = '/agrieco';
+// Auto-detect the app folder (e.g. /agrieco) so teammates can name it anything.
+$appDir = str_replace('\\', '/', dirname((string) ($_SERVER['SCRIPT_NAME'] ?? '/index.php')));
+define('BASE_URL', $appDir === '/' || $appDir === '.' ? '' : rtrim($appDir, '/'));
+unset($appDir);
 const SESSION_TIMEOUT = 1800;
 
 require_once __DIR__ . '/config/database.php';
@@ -82,10 +85,16 @@ require_once __DIR__ . '/models/UserModel.php';
 require_once __DIR__ . '/models/EventCategoryModel.php';
 require_once __DIR__ . '/models/EventModel.php';
 require_once __DIR__ . '/models/EventParticipationModel.php';
+require_once __DIR__ . '/models/AdminSchema.php';
+require_once __DIR__ . '/models/AdminDashboard.php';
+require_once __DIR__ . '/models/EventPayment.php';
 require_once __DIR__ . '/controllers/AuthController.php';
 require_once __DIR__ . '/controllers/UserController.php';
 require_once __DIR__ . '/controllers/EventCategoryController.php';
 require_once __DIR__ . '/controllers/EventController.php';
+require_once __DIR__ . '/controllers/AdminDashboardController.php';
+
+date_default_timezone_set('Africa/Tunis');
 
 function redirect(string $action, array $params = []): void
 {
@@ -162,6 +171,7 @@ try {
     $userController = new UserController($authController);
     $eventCategoryController = new EventCategoryController($authController);
     $eventController = new EventController($authController);
+    $adminDashboardController = new AdminDashboardController($authController);
 } catch (RuntimeException $e) {
     http_response_code(500);
     exit('Service temporarily unavailable.');
@@ -315,29 +325,23 @@ switch ($action) {
         break;
 
     case 'admin':
-        if (!$authController->isAuthenticated()) {
-            setFlash('warning', 'Please log in to continue.');
-            redirect('login');
-        }
+        $adminDashboardController->overview();
+        break;
 
-        $authController->requireRole('admin');
+    case 'admin_calendar':
+        $adminDashboardController->calendar();
+        break;
 
-        $roles = ['agriculteur', 'client', 'association', 'admin'];
-        $roleCounts = [];
+    case 'admin_calendar_data':
+        $adminDashboardController->calendarData();
+        break;
 
-        foreach ($roles as $role) {
-            $roleCounts[$role] = $authController->countByRole($role);
-        }
+    case 'admin_money':
+        $adminDashboardController->money();
+        break;
 
-        render($authController, 'admin_space', [
-            'pageTitle' => 'Admin Panel | AgriEco',
-            'currentPage' => 'admin',
-            'adminSection' => 'User Management',
-            'users' => $authController->getAllUsers(),
-            'totalUsers' => $authController->countAllUsers(),
-            'roleCounts' => $roleCounts,
-            'roles' => $roles,
-        ], 'layout_admin');
+    case 'admin_money_mark_paid':
+        $adminDashboardController->markPaid();
         break;
 
     case 'update_access':

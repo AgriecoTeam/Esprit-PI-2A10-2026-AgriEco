@@ -4,6 +4,7 @@ require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../models/EventModel.php';
 require_once __DIR__ . '/../models/EventCategoryModel.php';
 require_once __DIR__ . '/../models/EventParticipationModel.php';
+require_once __DIR__ . '/../models/EventPayment.php';
 require_once __DIR__ . '/AuthController.php';
 
 class EventController
@@ -655,18 +656,26 @@ class EventController
             }
 
             if ($existingPart) {
+                $participationId = (int) $existingPart['id'];
                 $reactivate = $this->db->prepare(
                     "UPDATE event_participations SET status = 'registered', registered_at = NOW() WHERE id = :id"
                 );
-                $reactivate->execute([':id' => (int) $existingPart['id']]);
+                $reactivate->execute([':id' => $participationId]);
             } else {
                 $insert = $this->db->prepare(
                     "INSERT INTO event_participations (event_id, user_id, status) VALUES (:event_id, :user_id, 'registered')"
                 );
                 $insert->execute([':event_id' => $eventId, ':user_id' => $userId]);
+                $participationId = (int) $this->db->lastInsertId();
             }
 
             $this->db->commit();
+
+            try {
+                (new EventPayment($this->db))->createPendingForParticipation($participationId);
+            } catch (Throwable $e) {
+                error_log('payment row not created: ' . $e->getMessage());
+            }
         } catch (Throwable $e) {
             if ($this->db->inTransaction()) {
                 $this->db->rollBack();
