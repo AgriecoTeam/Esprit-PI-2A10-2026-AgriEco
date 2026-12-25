@@ -1,5 +1,5 @@
 <link rel="stylesheet" href="public/libs/leaflet/leaflet.css">
-<link rel="stylesheet" href="public/css/dons.css">
+<link rel="stylesheet" href="public/css/dons.css?v=3">
 
 <section class="container section module-dons">
 

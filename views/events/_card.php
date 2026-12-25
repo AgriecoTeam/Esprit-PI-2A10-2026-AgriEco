@@ -6,7 +6,7 @@ $dateLabel = $startTs !== false ? date('D, d M Y · H:i', $startTs) : $event->ge
 $seatsLeft = $event->getSeatsLeft();
 $isPast = $event->isPast();
 ?>
-<article class="card card-hover ev-card">
+<article class="card card-hover ev-card<?= $event->isFeatured() && !$isPast ? ' is-featured' : '' ?>">
     <a class="ev-card-media-link" href="<?= BASE_URL ?>/index.php?action=events_show&amp;id=<?= $esc($eventId) ?>">
         <?php if ($event->getImagePath()): ?>
             <img

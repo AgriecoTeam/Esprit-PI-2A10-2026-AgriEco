@@ -14,7 +14,9 @@ require __DIR__ . '/partials/navbar.php';
 <main class="site-main ae-main-enter" id="main-content">
     <?= $content ?? '' ?>
 </main>
+<script src="<?= BASE_URL ?>/assets/js/stars.js" defer></script>
 <?php
+require __DIR__ . '/partials/dock.php';
 require __DIR__ . '/partials/footer.php';
 require __DIR__ . '/partials/delete_modal.php';
 require __DIR__ . '/partials/scripts.php';

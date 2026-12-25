@@ -9,7 +9,7 @@ $libellesStatut = [
     'retiree' => 'Retirée'
 ];
 ?>
-<link rel="stylesheet" href="public/css/dons.css">
+<link rel="stylesheet" href="public/css/dons.css?v=3">
 
 <section class="module-dons">
 
