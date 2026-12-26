@@ -22,8 +22,12 @@ const SESSION_TIMEOUT = 1800;
 
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/models/UserModel.php';
+require_once __DIR__ . '/models/CategoryModel.php';
+require_once __DIR__ . '/models/ProductModel.php';
 require_once __DIR__ . '/controllers/AuthController.php';
 require_once __DIR__ . '/controllers/UserController.php';
+require_once __DIR__ . '/controllers/CategoryController.php';
+require_once __DIR__ . '/controllers/ProductController.php';
 
 function redirect(string $action, array $params = []): void
 {
@@ -47,6 +51,20 @@ function inputString(array $source, string $key): string
     return isset($source[$key]) && is_string($source[$key]) ? trim($source[$key]) : '';
 }
 
+function getCartCount(): int
+{
+    if (!isset($_SESSION['cart']) || !is_array($_SESSION['cart'])) {
+        return 0;
+    }
+
+    $total = 0;
+    foreach ($_SESSION['cart'] as $qty) {
+        $total += max(0, (int) $qty);
+    }
+
+    return $total;
+}
+
 function requireAdminAccess(AuthController $authController): void
 {
     if (!$authController->isAuthenticated()) {
@@ -57,10 +75,33 @@ function requireAdminAccess(AuthController $authController): void
     $authController->requireRole('admin');
 }
 
+function canManageProducts(AuthController $authController): bool
+{
+    if (!$authController->isAuthenticated() || !$authController->canWrite()) {
+        return false;
+    }
+
+    return $authController->hasRole('admin') || $authController->hasRole('agriculteur');
+}
+
+function requireProductWriterAccess(AuthController $authController): void
+{
+    if (!$authController->isAuthenticated()) {
+        setFlash('warning', 'Please log in to continue.');
+        redirect('login');
+    }
+
+    if (!canManageProducts($authController)) {
+        setFlash('error', 'Only farmers and administrators with write access can manage products.');
+        redirect('products');
+    }
+}
+
 function render(AuthController $authController, string $view, array $data = [], string $layout = 'layout'): void
 {
     $data['authController'] = $authController;
     $data['csrfToken'] = $authController->getCsrfToken();
+    $data['cartCount'] = getCartCount();
 
     if (!array_key_exists('flash', $data)) {
         $data['flash'] = $_SESSION['flash'] ?? null;
@@ -87,6 +128,8 @@ function render(AuthController $authController, string $view, array $data = [], 
 try {
     $authController = new AuthController();
     $userController = new UserController($authController);
+    $categoryController = new CategoryController();
+    $productController = new ProductController();
 } catch (RuntimeException $e) {
     http_response_code(500);
     exit('Service temporarily unavailable.');
@@ -107,12 +150,15 @@ $action = $_GET['action'] ?? 'home';
 $action = is_string($action) ? $action : 'home';
 $isPost = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
 $post = array_filter($_POST, 'is_string');
+$currentUserId = isset($_SESSION['user_id']) ? (int) $_SESSION['user_id'] : 0;
+$currentUserRole = isset($_SESSION['role']) && is_string($_SESSION['role']) ? $_SESSION['role'] : '';
 
 switch ($action) {
     case 'home':
         render($authController, 'home', [
             'pageTitle' => 'AgriEco | Du champ au client, sans intermédiaire',
             'currentPage' => 'home',
+            'featuredProducts' => $productController->listFeatured(4),
         ]);
         break;
 
@@ -211,6 +257,325 @@ switch ($action) {
             'user' => $user,
             'canWrite' => $authController->canWrite(),
         ]);
+        break;
+
+    case 'products':
+        $search = inputString($_GET, 'search');
+        $categoryId = (int) (filter_var($_GET['category_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+
+        if ($categoryId > 0 || $search !== '') {
+            $selectedCategory = $categoryId > 0 ? $categoryController->findById($categoryId) : null;
+            render($authController, 'products/list', [
+                'pageTitle' => ($selectedCategory ? $selectedCategory->getName() : 'Products') . ' | AgriEco',
+                'currentPage' => 'products',
+                'search' => $search,
+                'categoryId' => $categoryId > 0 ? $categoryId : null,
+                'selectedCategory' => $selectedCategory,
+                'categories' => $categoryController->listAll(),
+                'products' => $productController->listAll($search, $categoryId > 0 ? $categoryId : null),
+                'canManageProducts' => canManageProducts($authController),
+                'currentUserId' => $currentUserId,
+                'currentUserRole' => $currentUserRole,
+            ]);
+            break;
+        }
+
+        render($authController, 'categories/hub', [
+            'pageTitle' => 'Categories | AgriEco',
+            'currentPage' => 'products',
+            'search' => $search,
+            'categories' => $categoryController->listAll(''),
+            'canManageProducts' => canManageProducts($authController),
+        ]);
+        break;
+
+    case 'product_show':
+        $id = (int) (filter_var($_GET['id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+        $product = $productController->findById($id);
+
+        if ($product === null) {
+            setFlash('error', 'Product not found.');
+            redirect('products');
+        }
+
+        render($authController, 'products/detail', [
+            'pageTitle' => $product->getLabel() . ' | AgriEco',
+            'currentPage' => 'products',
+            'product' => $product,
+            'isLoggedIn' => $authController->isAuthenticated(),
+        ]);
+        break;
+
+    case 'cart_add':
+        if (!$isPost) {
+            redirect('products');
+        }
+
+        $productId = (int) (filter_var($post['product_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+        if (!$authController->isAuthenticated()) {
+            setFlash('warning', 'Please log in to add products to your cart.');
+            redirect('login');
+        }
+
+        if (!$authController->verifyCsrfToken($post['csrf_token'] ?? null)) {
+            setFlash('error', 'Invalid security token.');
+            redirect('product_show', ['id' => $productId]);
+        }
+
+        $product = $productController->findById($productId);
+        $qty = max(1, (int) ($post['quantity'] ?? 1));
+
+        if ($product === null || $product->getQuantity() < $qty) {
+            setFlash('error', 'Requested quantity is not available.');
+            redirect('product_show', ['id' => $productId]);
+        }
+
+        if (!isset($_SESSION['cart']) || !is_array($_SESSION['cart'])) {
+            $_SESSION['cart'] = [];
+        }
+
+        $currentInCart = (int) ($_SESSION['cart'][$productId] ?? 0);
+        $_SESSION['cart'][$productId] = min($product->getQuantity(), $currentInCart + $qty);
+
+        setFlash('success', 'Added ' . $product->getLabel() . ' to your cart.');
+        redirect('product_show', ['id' => $productId]);
+        break;
+
+    case 'place_command':
+        if (!$isPost) {
+            redirect('products');
+        }
+
+        $productId = (int) (filter_var($post['product_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+        if (!$authController->isAuthenticated()) {
+            setFlash('warning', 'Please log in to place a command.');
+            redirect('login');
+        }
+
+        if (!$authController->verifyCsrfToken($post['csrf_token'] ?? null)) {
+            setFlash('error', 'Invalid security token.');
+            redirect('product_show', ['id' => $productId]);
+        }
+
+        $qty = max(1, (int) ($post['quantity'] ?? 1));
+        $result = $productController->placeCommand($productId, $qty, (int) $_SESSION['user_id']);
+
+        if ($result['success']) {
+            unset($_SESSION['cart'][$productId]);
+            setFlash('success', 'Command placed! Total: ' . number_format((float) ($result['total'] ?? 0), 2) . ' TND.');
+        } else {
+            setFlash('error', flattenErrors($result['errors']));
+        }
+
+        redirect('product_show', ['id' => $productId]);
+        break;
+
+    case 'product_create':
+        requireProductWriterAccess($authController);
+
+        $errors = [];
+        $old = [
+            'category_id' => '',
+            'label' => '',
+            'description' => '',
+            'image' => '',
+            'quantity' => '0',
+            'price' => '0.00',
+        ];
+
+        if ($isPost) {
+            $old = [
+                'category_id' => inputString($post, 'category_id'),
+                'label' => inputString($post, 'label'),
+                'description' => inputString($post, 'description'),
+                'image' => '',
+                'quantity' => inputString($post, 'quantity'),
+                'price' => inputString($post, 'price'),
+            ];
+
+            if (!$authController->verifyCsrfToken($post['csrf_token'] ?? null)) {
+                $errors[] = 'Invalid security token. Please try again.';
+            } else {
+                $result = $productController->create($post, (int) $_SESSION['user_id'], $_FILES);
+                if ($result['success']) {
+                    setFlash('success', 'Product created successfully.');
+                    redirect('products', ['category_id' => (int) $old['category_id']]);
+                }
+                $errors = $result['errors'];
+            }
+        }
+
+        render($authController, 'products/form', [
+            'pageTitle' => 'Add Product | AgriEco',
+            'currentPage' => 'products',
+            'categories' => $categoryController->listAll(),
+            'errors' => $errors,
+            'old' => $old,
+        ]);
+        break;
+
+    case 'product_edit':
+        requireProductWriterAccess($authController);
+
+        $id = (int) (filter_var($_GET['id'] ?? ($post['id'] ?? 0), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+        $product = $productController->findById($id);
+
+        if ($product === null) {
+            setFlash('error', 'Product not found.');
+            redirect('products');
+        }
+
+        if ($currentUserRole !== 'admin' && $product->getSellerId() !== $currentUserId) {
+            setFlash('error', 'You can only edit your own products.');
+            redirect('products');
+        }
+
+        $errors = [];
+        $old = [
+            'category_id' => (string) $product->getCategoryId(),
+            'label' => $product->getLabel(),
+            'description' => (string) ($product->getDescription() ?? ''),
+            'image' => (string) ($product->getImage() ?? ''),
+            'quantity' => (string) $product->getQuantity(),
+            'price' => (string) $product->getPrice(),
+        ];
+
+        if ($isPost) {
+            $old = [
+                'category_id' => inputString($post, 'category_id'),
+                'label' => inputString($post, 'label'),
+                'description' => inputString($post, 'description'),
+                'image' => (string) ($product->getImage() ?? ''),
+                'quantity' => inputString($post, 'quantity'),
+                'price' => inputString($post, 'price'),
+            ];
+
+            if (!$authController->verifyCsrfToken($post['csrf_token'] ?? null)) {
+                $errors[] = 'Invalid security token. Please try again.';
+            } else {
+                $result = $productController->update($id, $post, $currentUserId, $currentUserRole, $_FILES);
+                if ($result['success']) {
+                    setFlash('success', 'Product updated successfully.');
+                    redirect('product_show', ['id' => $id]);
+                }
+                $errors = $result['errors'];
+            }
+        }
+
+        render($authController, 'products/form', [
+            'pageTitle' => 'Edit Product | AgriEco',
+            'currentPage' => 'products',
+            'product' => $product,
+            'categories' => $categoryController->listAll(),
+            'errors' => $errors,
+            'old' => $old,
+        ]);
+        break;
+
+    case 'product_delete':
+        requireProductWriterAccess($authController);
+
+        if (!$isPost) {
+            redirect('products');
+        }
+
+        if (!$authController->verifyCsrfToken($post['csrf_token'] ?? null)) {
+            setFlash('error', 'Invalid security token. Please try again.');
+            redirect('products');
+        }
+
+        $id = (int) (filter_var($post['id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+        $result = $productController->delete($id, (int) $_SESSION['user_id'], (string) ($_SESSION['role'] ?? ''));
+
+        if ($result['success']) {
+            setFlash('success', 'Product deleted successfully.');
+        } else {
+            setFlash('error', flattenErrors($result['errors']));
+        }
+
+        redirect('products');
+        break;
+
+    case 'categories':
+        if (!$authController->isAuthenticated()) {
+            setFlash('warning', 'Please log in to continue.');
+            redirect('login');
+        }
+
+        render($authController, 'categories/manage', [
+            'pageTitle' => 'Categories | AgriEco',
+            'currentPage' => 'categories',
+            'categories' => $categoryController->listAll(),
+            'canManageCategories' => $currentUserRole === 'admin',
+            'errors' => [],
+            'old' => ['name' => '', 'description' => '', 'image' => ''],
+        ]);
+        break;
+
+    case 'category_create':
+        requireAdminAccess($authController);
+
+        if (!$isPost) {
+            redirect('categories');
+        }
+
+        $old = [
+            'name' => inputString($post, 'name'),
+            'description' => inputString($post, 'description'),
+            'image' => inputString($post, 'image'),
+        ];
+
+        if (!$authController->verifyCsrfToken($post['csrf_token'] ?? null)) {
+            render($authController, 'categories/manage', [
+                'pageTitle' => 'Categories | AgriEco',
+                'currentPage' => 'categories',
+                'categories' => $categoryController->listAll(),
+                'canManageCategories' => $currentUserRole === 'admin',
+                'errors' => ['Invalid security token. Please try again.'],
+                'old' => $old,
+            ]);
+            break;
+        }
+
+        $result = $categoryController->create($post, $currentUserRole);
+
+        if ($result['success']) {
+            setFlash('success', 'Category created successfully.');
+            redirect('categories');
+        }
+
+        render($authController, 'categories/manage', [
+            'pageTitle' => 'Categories | AgriEco',
+            'currentPage' => 'categories',
+            'categories' => $categoryController->listAll(),
+            'canManageCategories' => $currentUserRole === 'admin',
+            'errors' => $result['errors'],
+            'old' => $old,
+        ]);
+        break;
+
+    case 'category_delete':
+        requireAdminAccess($authController);
+
+        if (!$isPost) {
+            redirect('categories');
+        }
+
+        if (!$authController->verifyCsrfToken($post['csrf_token'] ?? null)) {
+            setFlash('error', 'Invalid security token. Please try again.');
+            redirect('categories');
+        }
+
+        $id = (int) (filter_var($post['id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+        $result = $categoryController->delete($id, $currentUserRole);
+
+        if ($result['success']) {
+            setFlash('success', 'Category deleted successfully.');
+        } else {
+            setFlash('error', flattenErrors($result['errors']));
+        }
+
+        redirect('categories');
         break;
 
     case 'admin':

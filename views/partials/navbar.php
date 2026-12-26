@@ -1,7 +1,13 @@
 <?php
+
+declare(strict_types=1);
+
 $currentPage = $currentPage ?? '';
 $isLoggedIn = $authController->isAuthenticated();
 $isAdmin = $isLoggedIn && $authController->hasRole('admin');
+$canManageCategories = $isLoggedIn
+    && $authController->canWrite()
+    && ($isAdmin || $authController->hasRole('agriculteur'));
 $navUsername = (string) ($_SESSION['username'] ?? '');
 $navRole = (string) ($_SESSION['role'] ?? '');
 $navAttrs = static function (string $page, string $extraClass = '') use ($currentPage): string {
@@ -24,6 +30,10 @@ $navAttrs = static function (string $page, string $extraClass = '') use ($curren
             <span></span>
         </label>
         <ul class="nav-menu">
+            <li><a <?= $navAttrs('products') ?> href="<?= BASE_URL ?>/index.php?action=products">Products</a></li>
+            <?php if ($canManageCategories): ?>
+                <li><a <?= $navAttrs('categories') ?> href="<?= BASE_URL ?>/index.php?action=categories">Categories</a></li>
+            <?php endif; ?>
             <?php if ($isLoggedIn): ?>
                 <li>
                     <span class="nav-user">

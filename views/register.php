@@ -16,6 +16,12 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
         <h1>Join AgriEco</h1>
         <p class="text-center text-muted">Du champ au client, sans intermédiaire.</p>
 
+        <?php if (!empty($_GET['registered'])): ?>
+            <div class="alert alert-success" role="status">
+                Your account has been created successfully. You can now log in.
+            </div>
+        <?php endif; ?>
+
         <?php if (!empty($errors)): ?>
             <div class="alert alert-error" role="alert">
                 <ul>
@@ -26,7 +32,7 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
             </div>
         <?php endif; ?>
 
-        <form method="post" action="<?= BASE_URL ?>/index.php?action=register">
+        <form id="registerForm" method="post" action="<?= BASE_URL ?>/index.php?action=register" novalidate>
             <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
 
             <div class="form-group">
@@ -42,7 +48,6 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                     pattern="[A-Za-z0-9_.\-]+"
                     autocomplete="username"
                     <?= $ariaInvalid('username') ?>
-                    required
                     autofocus
                 >
                 <p class="form-hint">3 to 50 characters: letters, numbers, dots, hyphens and underscores.</p>
@@ -59,7 +64,6 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                     maxlength="150"
                     autocomplete="email"
                     <?= $ariaInvalid('email') ?>
-                    required
                 >
             </div>
 
@@ -74,7 +78,6 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                                 name="role"
                                 value="<?= $esc($value) ?>"
                                 <?= $selectedRole === $value ? 'checked' : '' ?>
-                                required
                             >
                             <label for="role-<?= $esc($value) ?>"><?= $esc($label) ?></label>
                         </div>
@@ -93,7 +96,6 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                         minlength="8"
                         autocomplete="new-password"
                         <?= $ariaInvalid('password') ?>
-                        required
                     >
                 </div>
 
@@ -107,7 +109,6 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                         minlength="8"
                         autocomplete="new-password"
                         <?= $ariaInvalid('password_confirm') ?>
-                        required
                     >
                 </div>
             </div>
@@ -122,3 +123,130 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
         </p>
     </div>
 </section>
+
+<div
+    id="registerPopup"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="registerPopupTitle"
+    style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45); z-index:9999; align-items:center; justify-content:center; padding:1rem;"
+>
+    <div
+        class="card"
+        style="max-width:440px; width:100%; background:#fff; border-radius:10px; padding:1.5rem; box-shadow:0 10px 30px rgba(0,0,0,0.2);"
+    >
+        <h2 id="registerPopupTitle" style="margin-top:0; margin-bottom:0.5rem; font-size:1.2rem;">Missing or Invalid Field</h2>
+        <ul id="registerPopupList" style="margin:0 0 1.25rem 1.25rem; padding:0;"></ul>
+        <div style="display:flex; justify-content:flex-end;">
+            <button type="button" id="registerPopupClose" class="btn btn-primary">OK</button>
+        </div>
+    </div>
+</div>
+
+<script>
+(() => {
+    const form = document.getElementById('registerForm');
+    const username = document.getElementById('username');
+    const email = document.getElementById('email');
+    const password = document.getElementById('password');
+    const passwordConfirm = document.getElementById('password_confirm');
+    const roleRadios = form ? Array.from(form.querySelectorAll('input[name="role"]')) : [];
+
+    const popup = document.getElementById('registerPopup');
+    const popupList = document.getElementById('registerPopupList');
+    const closeBtn = document.getElementById('registerPopupClose');
+
+    if (!form || !username || !email || !password || !passwordConfirm || !popup || !popupList || !closeBtn) {
+        return;
+    }
+
+    let focusTarget = null;
+
+    const openPopup = (items, firstEl) => {
+        popupList.innerHTML = '';
+        items.forEach((msg) => {
+            const li = document.createElement('li');
+            li.textContent = msg;
+            popupList.appendChild(li);
+        });
+        focusTarget = firstEl || null;
+        popup.style.display = 'flex';
+        closeBtn.focus();
+    };
+
+    const closePopup = () => {
+        popup.style.display = 'none';
+        if (focusTarget) {
+            focusTarget.focus();
+            focusTarget = null;
+        }
+    };
+
+    [username, email, password, passwordConfirm].forEach((el) => {
+        el.addEventListener('input', () => {
+            el.classList.remove('is-invalid');
+            el.removeAttribute('aria-invalid');
+        });
+    });
+
+    form.addEventListener('submit', (event) => {
+        const issues = [];
+        let firstInvalid = null;
+
+        const markInvalid = (el, msg) => {
+            if (el) {
+                el.classList.add('is-invalid');
+                el.setAttribute('aria-invalid', 'true');
+            }
+            issues.push(msg);
+            if (!firstInvalid && el) firstInvalid = el;
+        };
+
+        const uVal = username.value.trim();
+        if (uVal === '') {
+            markInvalid(username, 'Username cannot be empty.');
+        } else if (!/^[A-Za-z0-9_.\-]{3,50}$/.test(uVal)) {
+            markInvalid(username, 'Username must be 3 to 50 characters (letters, numbers, dots, hyphens, underscores).');
+        }
+
+        const eVal = email.value.trim();
+        if (eVal === '') {
+            markInvalid(email, 'Email address cannot be empty.');
+        } else if (eVal.length > 150 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(eVal)) {
+            markInvalid(email, 'Please enter a valid email address.');
+        }
+
+        const selectedRole = roleRadios.find((r) => r.checked);
+        if (!selectedRole) {
+            markInvalid(roleRadios[0] || null, 'Please select a role.');
+        }
+
+        const pVal = password.value;
+        if (pVal.trim() === '') {
+            markInvalid(password, 'Password cannot be empty.');
+        } else if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/.test(pVal)) {
+            markInvalid(password, 'Password must be at least 8 characters with an uppercase letter, a lowercase letter, and a digit.');
+        }
+
+        const cVal = passwordConfirm.value;
+        if (cVal.trim() === '') {
+            markInvalid(passwordConfirm, 'Confirm password cannot be empty.');
+        } else if (cVal !== pVal) {
+            markInvalid(passwordConfirm, 'Passwords do not match.');
+        }
+
+        if (issues.length > 0) {
+            event.preventDefault();
+            openPopup(issues, firstInvalid);
+        }
+    });
+
+    closeBtn.addEventListener('click', closePopup);
+    popup.addEventListener('click', (e) => {
+        if (e.target === popup) closePopup();
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && popup.style.display === 'flex') closePopup();
+    });
+})();
+</script>

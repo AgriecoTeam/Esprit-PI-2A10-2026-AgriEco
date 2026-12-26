@@ -1,175 +1,196 @@
 <?php
-$esc = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
-$isEdit = (bool) ($isEdit ?? false);
-$userId = isset($userId) ? (int) $userId : 0;
-$roles = $roles ?? ['agriculteur', 'client', 'association', 'admin'];
-$errors = $errors ?? [];
-$old = $old ?? ['username' => '', 'email' => '', 'role' => 'client', 'can_write' => '1'];
-$isLastAdmin = (bool) ($isLastAdmin ?? false);
-$formAction = $isEdit
-    ? BASE_URL . '/index.php?action=users_update&id=' . $userId
-    : BASE_URL . '/index.php?action=users_store';
-$invalid = static fn(string $field): string => isset($errors[$field]) ? ' is-invalid' : '';
-$ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'aria-invalid="true"' : '';
-?>
-<div class="flex flex-between mb-3">
-    <div>
-        <h1 class="mb-0"><?= $isEdit ? 'Edit User' : 'Add User' ?></h1>
-        <p class="text-muted mb-0">
-            <?= $isEdit ? 'Update account details, role and access status.' : 'Create a new AgriEco user account.' ?>
-        </p>
-    </div>
-    <a class="btn btn-outline" href="<?= BASE_URL ?>/index.php?action=users">Back to Users</a>
-</div>
 
-<article class="card" style="max-width:680px;">
-    <?php if (!empty($errors)): ?>
-        <div class="alert alert-error" role="alert">
+declare(strict_types=1);
+
+$isEdit = isset($product) && $product instanceof ProductModel && $product->getId() !== null;
+$productId = $isEdit ? (int) $product->getId() : 0;
+$categories = $categories ?? [];
+$errors = $errors ?? [];
+$csrfToken = (string) ($csrfToken ?? '');
+$currentImage = $isEdit ? (string) ($product->getImage() ?? '') : '';
+
+$old = $old ?? [
+    'category_id' => $isEdit ? (string) $product->getCategoryId() : '',
+    'label' => $isEdit ? $product->getLabel() : '',
+    'description' => $isEdit ? (string) ($product->getDescription() ?? '') : '',
+    'image' => $currentImage,
+    'quantity' => $isEdit ? (string) $product->getQuantity() : '0',
+    'price' => $isEdit ? (string) $product->getPrice() : '0.00',
+];
+?>
+<section class="container section">
+    <div class="page-header flex flex-between">
+        <div>
+            <h1><?= $isEdit ? 'Edit Product' : 'Add Product' ?></h1>
+            <p class="text-muted mb-0">
+                <?= $isEdit ? 'Update product details, image, and category.' : 'Publish a new product linked to a category. Community eco ratings are submitted by users on the product page.' ?>
+            </p>
+        </div>
+        <a href="index.php?action=products" class="btn btn-outline">Back to Products</a>
+    </div>
+
+    <?php if ($errors !== []): ?>
+        <div class="alert alert-error">
             <ul>
-                <?php foreach ($errors as $message): ?>
-                    <li><?= $esc($message) ?></li>
+                <?php foreach ($errors as $error): ?>
+                    <li><?= htmlspecialchars((string) $error, ENT_QUOTES, 'UTF-8') ?></li>
                 <?php endforeach; ?>
             </ul>
         </div>
     <?php endif; ?>
 
-    <?php if ($isEdit && $isLastAdmin): ?>
-        <div class="alert alert-warning" role="status">
-            This account is the last administrator and cannot be demoted to another role.
-        </div>
-    <?php endif; ?>
-
-    <form method="post" action="<?= $esc($formAction) ?>">
-        <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
-        <?php if ($isEdit): ?>
-            <input type="hidden" name="id" value="<?= $esc($userId) ?>">
-        <?php endif; ?>
-
-        <div class="form-group">
-            <label for="username">Username</label>
-            <input
-                type="text"
-                id="username"
-                name="username"
-                class="form-control<?= $invalid('username') ?>"
-                value="<?= $esc($old['username'] ?? '') ?>"
-                minlength="3"
-                maxlength="50"
-                pattern="[A-Za-z0-9_.\-]+"
-                <?= $ariaInvalid('username') ?>
-                required
-                autofocus
-            >
-            <p class="form-hint">3 to 50 characters: letters, numbers, dots, hyphens and underscores.</p>
-            <?php if (isset($errors['username'])): ?>
-                <p class="field-error"><?= $esc($errors['username']) ?></p>
+    <div class="card" style="max-width: 680px;">
+        <form
+            method="post"
+            enctype="multipart/form-data"
+            action="index.php?action=<?= $isEdit ? 'product_edit&id=' . $productId : 'product_create' ?>"
+        >
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+            <input type="hidden" name="existing_image" value="<?= htmlspecialchars((string) ($old['image'] ?? $currentImage), ENT_QUOTES, 'UTF-8') ?>">
+            <?php if ($isEdit): ?>
+                <input type="hidden" name="id" value="<?= $productId ?>">
             <?php endif; ?>
-        </div>
 
-        <div class="form-group">
-            <label for="email">Email address</label>
-            <input
-                type="email"
-                id="email"
-                name="email"
-                class="form-control<?= $invalid('email') ?>"
-                value="<?= $esc($old['email'] ?? '') ?>"
-                maxlength="150"
-                <?= $ariaInvalid('email') ?>
-                required
-            >
-            <?php if (isset($errors['email'])): ?>
-                <p class="field-error"><?= $esc($errors['email']) ?></p>
-            <?php endif; ?>
-        </div>
-
-        <div class="form-row">
             <div class="form-group">
-                <label for="role">Role</label>
-                <select
-                    id="role"
-                    name="role"
-                    class="form-control<?= $invalid('role') ?>"
-                    <?= $ariaInvalid('role') ?>
-                    required
-                >
-                    <?php foreach ($roles as $roleOption): ?>
+                <label for="category_id">Category</label>
+                <select id="category_id" name="category_id" class="form-control" required>
+                    <option value="">-- Choose a category --</option>
+                    <?php foreach ($categories as $cat): ?>
+                        <?php $catId = (int) $cat->getId(); ?>
                         <option
-                            value="<?= $esc($roleOption) ?>"
-                            <?= ($old['role'] ?? '') === $roleOption ? ' selected' : '' ?>
-                            <?= ($isEdit && $isLastAdmin && $roleOption !== 'admin') ? ' disabled' : '' ?>
+                            value="<?= $catId ?>"
+                            <?= (string) ($old['category_id'] ?? '') === (string) $catId ? 'selected' : '' ?>
                         >
-                            <?= $esc($roleOption) ?>
+                            <?= htmlspecialchars($cat->getName(), ENT_QUOTES, 'UTF-8') ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
-                <?php if (isset($errors['role'])): ?>
-                    <p class="field-error"><?= $esc($errors['role']) ?></p>
-                <?php endif; ?>
             </div>
 
             <div class="form-group">
-                <label for="can_write">Status</label>
-                <select
-                    id="can_write"
-                    name="can_write"
-                    class="form-control<?= $invalid('can_write') ?>"
-                    <?= $ariaInvalid('can_write') ?>
+                <label for="label">Product Label</label>
+                <input
+                    id="label"
+                    type="text"
+                    name="label"
+                    maxlength="150"
+                    class="form-control"
                     required
+                    value="<?= htmlspecialchars((string) ($old['label'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
                 >
-                    <option value="1"<?= (string) ($old['can_write'] ?? '1') === '1' ? ' selected' : '' ?>>Read &amp; Write</option>
-                    <option value="0"<?= (string) ($old['can_write'] ?? '1') === '0' ? ' selected' : '' ?>>Read Only</option>
-                </select>
-                <?php if (isset($errors['can_write'])): ?>
-                    <p class="field-error"><?= $esc($errors['can_write']) ?></p>
-                <?php endif; ?>
-            </div>
-        </div>
-
-        <div class="form-row">
-            <div class="form-group">
-                <label for="password"><?= $isEdit ? 'New password (optional)' : 'Password' ?></label>
-                <input
-                    type="password"
-                    id="password"
-                    name="password"
-                    class="form-control<?= $invalid('password') ?>"
-                    minlength="8"
-                    autocomplete="new-password"
-                    <?= $ariaInvalid('password') ?>
-                    <?= $isEdit ? '' : 'required' ?>
-                >
-                <?php if (isset($errors['password'])): ?>
-                    <p class="field-error"><?= $esc($errors['password']) ?></p>
-                <?php endif; ?>
             </div>
 
             <div class="form-group">
-                <label for="password_confirm"><?= $isEdit ? 'Confirm new password' : 'Confirm password' ?></label>
-                <input
-                    type="password"
-                    id="password_confirm"
-                    name="password_confirm"
-                    class="form-control<?= $invalid('password_confirm') ?>"
-                    minlength="8"
-                    autocomplete="new-password"
-                    <?= $ariaInvalid('password_confirm') ?>
-                    <?= $isEdit ? '' : 'required' ?>
+                <label for="image_file">Product Image (Drop or Select File)</label>
+                <div
+                    id="product-dropzone"
+                    style="border: 2px dashed #8fa899; border-radius: 8px; padding: 1rem; text-align: center; cursor: pointer;"
                 >
-                <?php if (isset($errors['password_confirm'])): ?>
-                    <p class="field-error"><?= $esc($errors['password_confirm']) ?></p>
-                <?php endif; ?>
+                    <input
+                        id="image_file"
+                        type="file"
+                        name="image_file"
+                        accept="image/jpeg,image/png,image/webp,image/gif"
+                        class="form-control"
+                        <?= $isEdit ? '' : 'required' ?>
+                    >
+                    <p id="selected-file-name" class="text-muted mt-2 mb-0" style="font-size: 0.9rem;">
+                        <?= $currentImage !== ''
+                            ? 'Current file: ' . htmlspecialchars($currentImage, ENT_QUOTES, 'UTF-8') . ' (upload a new file to replace)'
+                            : 'Drag & drop a JPG, PNG, WEBP, or GIF image here, or choose a file above.' ?>
+                    </p>
+                </div>
             </div>
-        </div>
-        <p class="form-hint mb-3">
-            <?= $isEdit
-                ? 'Leave both password fields blank to keep the current password. Otherwise at least 8 characters with uppercase, lowercase and digit.'
-                : 'At least 8 characters, with an uppercase letter, a lowercase letter and a digit.' ?>
-        </p>
 
-        <div class="flex">
-            <button type="submit" class="btn btn-primary"><?= $isEdit ? 'Save Changes' : 'Create User' ?></button>
-            <a class="btn btn-outline" href="<?= BASE_URL ?>/index.php?action=users">Cancel</a>
-        </div>
-    </form>
-</article>
+            <div class="form-group">
+                <label for="description">Description</label>
+                <textarea
+                    id="description"
+                    name="description"
+                    rows="3"
+                    class="form-control"
+                    required
+                ><?= htmlspecialchars((string) ($old['description'] ?? ''), ENT_QUOTES, 'UTF-8') ?></textarea>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="quantity">Quantity</label>
+                    <input
+                        id="quantity"
+                        type="number"
+                        name="quantity"
+                        min="0"
+                        step="1"
+                        class="form-control"
+                        required
+                        value="<?= htmlspecialchars((string) ($old['quantity'] ?? '0'), ENT_QUOTES, 'UTF-8') ?>"
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="price">Price (TND)</label>
+                    <input
+                        id="price"
+                        type="number"
+                        name="price"
+                        min="0"
+                        step="0.01"
+                        class="form-control"
+                        required
+                        value="<?= htmlspecialchars((string) ($old['price'] ?? '0.00'), ENT_QUOTES, 'UTF-8') ?>"
+                    >
+                </div>
+            </div>
+
+            <div class="alert alert-info mb-3">
+                Eco rating is not self-assigned—buyers and users rate the product's eco score on its detail page.
+            </div>
+
+            <div class="flex">
+                <button type="submit" class="btn btn-primary">
+                    <?= $isEdit ? 'Save Changes' : 'Create Product' ?>
+                </button>
+                <a href="index.php?action=products" class="btn btn-outline">Cancel</a>
+            </div>
+        </form>
+    </div>
+</section>
+
+<script>
+(() => {
+    const dropzone = document.getElementById('product-dropzone');
+    const fileInput = document.getElementById('image_file');
+    const labelEl = document.getElementById('selected-file-name');
+    if (!dropzone || !fileInput || !labelEl) return;
+
+    const updateLabel = () => {
+        if (fileInput.files && fileInput.files.length > 0) {
+            labelEl.textContent = 'Selected file: ' + fileInput.files[0].name;
+        }
+    };
+
+    fileInput.addEventListener('change', updateLabel);
+
+    ['dragenter', 'dragover'].forEach((evtName) => {
+        dropzone.addEventListener(evtName, (e) => {
+            e.preventDefault();
+            dropzone.style.borderColor = '#2e7d32';
+        });
+    });
+
+    ['dragleave', 'drop'].forEach((evtName) => {
+        dropzone.addEventListener(evtName, (e) => {
+            e.preventDefault();
+            dropzone.style.borderColor = '#8fa899';
+        });
+    });
+
+    dropzone.addEventListener('drop', (e) => {
+        const files = e.dataTransfer && e.dataTransfer.files;
+        if (!files || files.length === 0) return;
+        fileInput.files = files;
+        fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+})();
+</script>
