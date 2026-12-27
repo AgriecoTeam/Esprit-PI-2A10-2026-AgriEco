@@ -3904,3 +3904,11 @@ body.front-office .field-error {
   .chat-sidebar { max-height: 260px; border-right: 0; border-bottom: 1px solid var(--line); }
   .messenger-dock { bottom: 0.85rem; right: 0.85rem; }
 }
+body.front-office .badge-role-association{background:#f0c27a;color:#1f2a10}
+
+/* Intégration finale : menu du haut sur une seule ligne malgré les liens de tous les modules */
+@media (min-width:1000px){
+  body.front-office .navbar{max-width:1360px;flex-wrap:nowrap}
+  body.front-office .nav-menu{gap:.05rem;flex-wrap:nowrap}
+  body.front-office .nav-menu .nav-link{padding-left:.42rem;padding-right:.42rem;white-space:nowrap}
+}

@@ -84,7 +84,7 @@ $readField = static function ($item, string $key, string $default = ''): string 
                     </a>
                     <div class="card-body">
                         <div class="card-meta">
-                            <span class="badge">Eco <?= htmlspecialchars($eco, ENT_QUOTES, 'UTF-8') ?></span>
+                            <span class="eco-badge eco-<?= htmlspecialchars(strtolower($eco), ENT_QUOTES, 'UTF-8') ?>">Eco <?= htmlspecialchars($eco, ENT_QUOTES, 'UTF-8') ?></span>
                             <span class="muted">Stock: <?= $qty ?></span>
                         </div>
                         <h3><a href="<?= BASE_URL ?>/index.php?action=product_show&amp;id=<?= $pid ?>"><?= htmlspecialchars($label, ENT_QUOTES, 'UTF-8') ?></a></h3>

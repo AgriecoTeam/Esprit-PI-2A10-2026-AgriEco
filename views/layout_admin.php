@@ -39,6 +39,7 @@ $boItems = [
     ['icon' => 'flag',    'label' => 'Reports',     'route' => 'admin_reports',       'match' => ['admin_reports', 'report_'],          'exact' => false, 'badge' => $boReportsPending],
     ['icon' => 'leaf',    'label' => 'Farms',       'route' => 'admin_exploitations', 'match' => ['admin_exploitation'],  'exact' => false, 'badge' => 0],
     ['icon' => 'check',   'label' => 'Parcels',     'route' => 'admin_parcelles',     'match' => ['admin_parcelle'],      'exact' => false, 'badge' => 0],
+    ['icon' => 'leaf',   'label' => 'Anti-gaspillage', 'route' => 'admin_dons', 'match' => ['admin_don'],   'exact' => false, 'badge' => 0],
 ];
 $boSearchRoute = 'users';
 

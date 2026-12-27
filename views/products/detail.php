@@ -61,7 +61,7 @@ $ratingCount = isset($ratingSummary['count']) ? (int) $ratingSummary['count'] : 
 
         <div class="card card-body">
             <div class="card-meta">
-                <span class="badge">Eco <?= htmlspecialchars($ecoScore, ENT_QUOTES, 'UTF-8') ?></span>
+                <span class="eco-badge eco-<?= htmlspecialchars(strtolower($ecoScore), ENT_QUOTES, 'UTF-8') ?>">Eco <?= htmlspecialchars($ecoScore, ENT_QUOTES, 'UTF-8') ?></span>
                 <span class="muted">Stock: <?= $stock ?></span>
             </div>
             <h1><?= htmlspecialchars($label, ENT_QUOTES, 'UTF-8') ?></h1>
