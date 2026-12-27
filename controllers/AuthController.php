@@ -8,7 +8,6 @@ class AuthController
     private const PUBLIC_ROLES = ['client', 'agriculteur', 'association'];
     private const ALL_ROLES = ['agriculteur', 'client', 'association', 'admin'];
     private const SESSION_LIFETIME = 1800;
-    private const LOGIN_URL = '/agrieco/index.php?action=login';
     private const DUMMY_HASH = '$2b$10$5K4DgXhuS5A3oAQAs7VGVukB/gZYaDijfN26n8F2sy.8ZK6W7Qete';
 
     private PDO $db;
@@ -17,6 +16,14 @@ class AuthController
     {
         $this->db = Database::getConnexion();
         $this->startSession();
+    }
+
+    private function getLoginUrl(): string
+    {
+        $scriptName = (string) ($_SERVER['SCRIPT_NAME'] ?? '/agriecokoussay/index.php');
+        $baseDir = rtrim(str_replace('\\', '/', dirname($scriptName)), '/');
+
+        return ($baseDir === '' ? '' : $baseDir) . '/index.php?action=login';
     }
 
     private function startSession(): void
@@ -74,7 +81,7 @@ class AuthController
     public function requireAuth(): void
     {
         if (!$this->isAuthenticated()) {
-            header('Location: ' . self::LOGIN_URL);
+            header('Location: ' . $this->getLoginUrl());
             exit;
         }
     }

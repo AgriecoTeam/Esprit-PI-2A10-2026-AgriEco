@@ -65,7 +65,264 @@ a {
 a:hover {
     color: var(--forest);
 }
+.section-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem 1.5rem;
+    margin-bottom: 1.5rem;
+}
 
+.section-header .eyebrow {
+    font-size: 0.78rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #9ec4a9;
+    margin: 0 0 0.35rem;
+}
+
+.section-header h1 {
+    margin: 0;
+}
+
+.section-header .muted {
+    margin: 0.35rem 0 0;
+}
+
+.section-header .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+    align-items: center;
+}
+
+.filter-bar {
+    display: grid;
+    grid-template-columns: minmax(220px, 1fr) minmax(180px, 240px) auto auto;
+    gap: 0.75rem;
+    align-items: center;
+    padding: 0.9rem 1rem;
+    margin-bottom: 1.75rem;
+    border-radius: 16px;
+    background: rgba(15, 33, 24, 0.78);
+    border: 1px solid rgba(214, 173, 79, 0.18);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+}
+
+.filter-bar input[type="search"],
+.filter-bar select {
+    width: 100%;
+    min-height: 42px;
+    padding: 0.65rem 0.9rem;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(9, 20, 15, 0.85);
+    color: #eef4ee;
+}
+
+.filter-bar input[type="search"]:focus,
+.filter-bar select:focus {
+    outline: none;
+    border-color: #e3b23c;
+    box-shadow: 0 0 0 3px rgba(227, 178, 60, 0.18);
+}
+
+.agri-form-page .card,
+.agri-form-card {
+    background: linear-gradient(180deg, rgba(18, 39, 29, 0.92), rgba(11, 24, 18, 0.96));
+    border: 1px solid rgba(214, 173, 79, 0.2);
+    border-radius: 20px;
+    padding: 1.75rem;
+    box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35);
+}
+
+.agri-form-grid,
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.15rem 1.25rem;
+}
+
+.agri-field,
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+}
+
+.agri-field-full,
+.form-group-full {
+    grid-column: 1 / -1;
+}
+
+.agri-field label,
+.form-group label {
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: #dce9df;
+}
+
+.agri-field .hint {
+    color: #9ab3a2;
+    font-weight: 400;
+}
+
+.agri-field input[type="text"],
+.agri-field input[type="number"],
+.agri-field select,
+.agri-field textarea,
+.form-group input[type="text"],
+.form-group input[type="number"],
+.form-group select,
+.form-group textarea {
+    width: 100%;
+    padding: 0.75rem 0.95rem;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(8, 18, 13, 0.85);
+    color: #f3f7f4;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.agri-field textarea,
+.form-group textarea {
+    resize: vertical;
+    min-height: 110px;
+}
+
+.agri-field input:focus,
+.agri-field select:focus,
+.agri-field textarea:focus,
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus {
+    outline: none;
+    border-color: #e3b23c;
+    box-shadow: 0 0 0 3px rgba(227, 178, 60, 0.18);
+}
+
+.agri-upload-box {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem;
+    border-radius: 14px;
+    border: 1px dashed rgba(214, 173, 79, 0.35);
+    background: rgba(8, 18, 13, 0.65);
+}
+
+.agri-upload-box input[type="file"]::file-selector-button {
+    margin-right: 0.85rem;
+    padding: 0.55rem 0.95rem;
+    border-radius: 999px;
+    border: 1px solid rgba(227, 178, 60, 0.45);
+    background: rgba(227, 178, 60, 0.14);
+    color: #f5d37a;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.agri-upload-preview {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.agri-upload-preview img {
+    width: 64px;
+    height: 64px;
+    object-fit: cover;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.agri-form-actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.card-img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    background: #f5f5f2;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    padding: 1.15rem 1.25rem 1.3rem;
+}
+
+.card-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 0.82rem;
+}
+
+.card-body h3 {
+    margin: 0;
+    font-size: 1.2rem;
+    line-height: 1.25;
+}
+
+.card-body h3 a {
+    text-decoration: none;
+}
+
+.price {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 600;
+    color: #f0c453;
+    font-variant-numeric: tabular-nums;
+}
+
+.card-actions,
+.inline-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem;
+}
+
+.card-actions {
+    margin-top: 0.35rem;
+}
+
+.detail-img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    max-height: 460px;
+    object-fit: cover;
+    border-radius: 14px;
+    background: #f5f5f2;
+}
+
+.section-gap {
+    margin-top: 1.5rem;
+}
+
+@media (max-width: 820px) {
+    .filter-bar,
+    .agri-form-grid,
+    .form-grid {
+        grid-template-columns: 1fr;
+    }
+}
 img,
 svg {
     max-width: 100%;

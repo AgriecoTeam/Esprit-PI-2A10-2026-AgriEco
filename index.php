@@ -93,6 +93,10 @@ require_once __DIR__ . '/controllers/UserController.php';
 require_once __DIR__ . '/controllers/EventCategoryController.php';
 require_once __DIR__ . '/controllers/EventController.php';
 require_once __DIR__ . '/controllers/AdminDashboardController.php';
+require_once __DIR__ . '/models/CategoryModel.php';
+require_once __DIR__ . '/models/ProductModel.php';
+require_once __DIR__ . '/controllers/CategoryController.php';
+require_once __DIR__ . '/controllers/ProductController.php';
 
 date_default_timezone_set('Africa/Tunis');
 
@@ -172,6 +176,8 @@ try {
     $eventCategoryController = new EventCategoryController($authController);
     $eventController = new EventController($authController);
     $adminDashboardController = new AdminDashboardController($authController);
+    $categoryController = new CategoryController();
+    $productController = new ProductController();
 } catch (RuntimeException $e) {
     http_response_code(500);
     exit('Service temporarily unavailable.');
@@ -1329,6 +1335,220 @@ switch ($action) {
             setFlash($result['success'] ? 'success' : 'error', $result['success'] ? 'Category deleted.' : flattenErrors($result['errors']));
         }
         redirect('admin_events', ['tab' => 'categories']);
+        break;
+
+    case 'categories':
+    case 'catalogue':
+        $search = inputString($_GET, 'search');
+        $categories = $categoryController->listAll($search);
+        render($authController, 'categories/hub', [
+            'pageTitle' => 'Catalogue & Catégories | AgriEco',
+            'currentPage' => 'catalogue',
+            'categories' => $categories,
+            'search' => $search,
+        ]);
+        break;
+
+    case 'products':
+    case 'produit_list':
+        $search = inputString($_GET, 'search');
+        $categoryId = (int) (filter_var($_GET['category_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+        $products = $productController->listAll($search, $categoryId > 0 ? $categoryId : null);
+        $categories = $categoryController->listAll();
+        render($authController, 'products/list', [
+            'pageTitle' => 'Produits | AgriEco',
+            'currentPage' => 'catalogue',
+            'products' => $products,
+            'categories' => $categories,
+            'search' => $search,
+            'categoryId' => $categoryId,
+        ]);
+        break;
+
+    case 'product_show':
+    case 'produit_voir':
+        $id = (int) (filter_var($_GET['id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+        $product = $id > 0 ? $productController->findById($id) : null;
+        if ($product === null) {
+            setFlash('error', 'Produit introuvable.');
+            redirect('products');
+        }
+        $ratingSummary = $productController->getEcoRatingSummary($id);
+        render($authController, 'products/detail', [
+            'pageTitle' => $product->getLabel() . ' | AgriEco',
+            'currentPage' => 'catalogue',
+            'product' => $product,
+            'ratingSummary' => $ratingSummary,
+        ]);
+        break;
+
+    case 'cart_add':
+        if (!$isPost || !$authController->verifyCsrfToken($post['csrf_token'] ?? null)) {
+            redirect('products');
+        }
+        $productId = (int) (filter_var($post['product_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+        $qty = max(1, (int) (filter_var($post['quantity'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 1));
+        if ($productId > 0) {
+            $_SESSION['cart'][$productId] = (int) ($_SESSION['cart'][$productId] ?? 0) + $qty;
+            setFlash('success', 'Produit ajouté au panier.');
+            redirect('product_show', ['id' => $productId]);
+        }
+        redirect('products');
+        break;
+
+    case 'place_command':
+        if (!$authController->isAuthenticated()) {
+            setFlash('warning', 'Veuillez vous connecter pour commander.');
+            redirect('login');
+        }
+        $authController->requireWriteAccess();
+        if (!$isPost || !$authController->verifyCsrfToken($post['csrf_token'] ?? null)) {
+            redirect('products');
+        }
+        $productId = (int) (filter_var($post['product_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+        $qty = (int) (filter_var($post['quantity'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+        $result = $productController->placeCommand($productId, $qty, (int) $_SESSION['user_id']);
+        if ($result['success']) {
+            unset($_SESSION['cart'][$productId]);
+            setFlash('success', 'Commande confirmée (Total : ' . number_format((float) $result['total'], 2) . ' TND).');
+        } else {
+            setFlash('error', flattenErrors($result['errors']));
+        }
+        redirect('product_show', ['id' => $productId]);
+        break;
+
+    case 'product_create':
+    case 'produit_add':
+        if (!$authController->isAuthenticated()) {
+            setFlash('warning', 'Veuillez vous connecter.');
+            redirect('login');
+        }
+        $authController->requireWriteAccess();
+        $role = (string) ($_SESSION['role'] ?? 'client');
+        if (!in_array($role, ['agriculteur', 'admin'], true)) {
+            http_response_code(403);
+            exit('403 Forbidden');
+        }
+        $errors = [];
+        if ($isPost) {
+            if (!$authController->verifyCsrfToken($post['csrf_token'] ?? null)) {
+                $errors[] = 'Jeton CSRF invalide.';
+            } else {
+                $imageFile = (isset($_FILES['image_file']) && is_array($_FILES['image_file']))
+                    ? $_FILES['image_file']
+                    : null;
+                $result = $productController->create($post, (int) $_SESSION['user_id'], $imageFile);
+                if ($result['success']) {
+                    setFlash('success', 'Produit créé.');
+                    redirect('products');
+                }
+                $errors = $result['errors'];
+            }
+        }
+        render($authController, 'products/form', [
+            'pageTitle' => 'Ajouter un produit | AgriEco',
+            'currentPage' => 'catalogue',
+            'isEdit' => false,
+            'categories' => $categoryController->listAll(),
+            'errors' => $errors,
+            'old' => $post,
+        ]);
+        break;
+
+    case 'product_edit':
+    case 'produit_edit':
+        if (!$authController->isAuthenticated()) {
+            setFlash('warning', 'Veuillez vous connecter.');
+            redirect('login');
+        }
+        $authController->requireWriteAccess();
+        $id = (int) (filter_var($_GET['id'] ?? ($post['id'] ?? 0), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+        $product = $id > 0 ? $productController->findById($id) : null;
+        if ($product === null) {
+            setFlash('error', 'Produit introuvable.');
+            redirect('products');
+        }
+        $errors = [];
+        if ($isPost) {
+            if (!$authController->verifyCsrfToken($post['csrf_token'] ?? null)) {
+                $errors[] = 'Jeton CSRF invalide.';
+            } else {
+                $imageFile = (isset($_FILES['image_file']) && is_array($_FILES['image_file']))
+                    ? $_FILES['image_file']
+                    : null;
+                $result = $productController->update(
+                    $id,
+                    $post,
+                    (int) $_SESSION['user_id'],
+                    (string) ($_SESSION['role'] ?? 'client'),
+                    $imageFile
+                );
+                if ($result['success']) {
+                    setFlash('success', 'Produit mis à jour.');
+                    redirect('product_show', ['id' => $id]);
+                }
+                $errors = $result['errors'];
+            }
+        }
+        render($authController, 'products/form', [
+            'pageTitle' => 'Modifier le produit | AgriEco',
+            'currentPage' => 'catalogue',
+            'isEdit' => true,
+            'product' => $product,
+            'categories' => $categoryController->listAll(),
+            'errors' => $errors,
+            'old' => $isPost ? $post : [],
+        ]);
+        break;
+
+    case 'product_delete':
+    case 'produit_delete':
+        if (!$authController->isAuthenticated()) {
+            setFlash('warning', 'Veuillez vous connecter.');
+            redirect('login');
+        }
+        $authController->requireWriteAccess();
+        $id = (int) (filter_var($_GET['id'] ?? ($post['id'] ?? 0), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+        if ($isPost && $authController->verifyCsrfToken($post['csrf_token'] ?? null) && $id > 0) {
+            $result = $productController->delete($id, (int) $_SESSION['user_id'], (string) ($_SESSION['role'] ?? 'client'));
+            setFlash($result['success'] ? 'success' : 'error', $result['success'] ? 'Produit supprimé.' : flattenErrors($result['errors']));
+        }
+        redirect('products');
+        break;
+
+    case 'product_eco_rate':
+        if (!$authController->isAuthenticated()) {
+            setFlash('warning', 'Connectez-vous pour noter ce produit.');
+            redirect('login');
+        }
+        $authController->requireWriteAccess();
+        $productId = (int) (filter_var($post['product_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+        $rating = (int) (filter_var($post['rating'] ?? 0, FILTER_VALIDATE_INT) ?: 0);
+        $comment = inputString($post, 'comment');
+        if ($isPost && $authController->verifyCsrfToken($post['csrf_token'] ?? null)) {
+            $result = $productController->rateProduct($productId, (int) $_SESSION['user_id'], $rating, $comment);
+            setFlash($result['success'] ? 'success' : 'error', $result['success'] ? 'Évaluation enregistrée.' : flattenErrors($result['errors']));
+        }
+        redirect('product_show', ['id' => $productId]);
+        break;
+
+    case 'category_create':
+        requireAdminAccess($authController);
+        if ($isPost && $authController->verifyCsrfToken($post['csrf_token'] ?? null)) {
+            $result = $categoryController->create($post, (string) ($_SESSION['role'] ?? 'client'));
+            setFlash($result['success'] ? 'success' : 'error', $result['success'] ? 'Catégorie créée.' : flattenErrors($result['errors']));
+        }
+        redirect('categories');
+        break;
+
+    case 'category_delete':
+        requireAdminAccess($authController);
+        $id = (int) (filter_var($post['id'] ?? ($_GET['id'] ?? 0), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+        if ($isPost && $authController->verifyCsrfToken($post['csrf_token'] ?? null) && $id > 0) {
+            $result = $categoryController->delete($id, (string) ($_SESSION['role'] ?? 'client'));
+            setFlash($result['success'] ? 'success' : 'error', $result['success'] ? 'Catégorie supprimée.' : flattenErrors($result['errors']));
+        }
+        redirect('categories');
         break;
 
     default:

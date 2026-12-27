@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 $esc = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 $currentPage = $currentPage ?? '';
 $isLoggedIn = $authController->isAuthenticated();
@@ -38,6 +38,7 @@ $navAttrs = static function (string $page, string $extraClass = '') use ($curren
 
         <ul class="nav-menu" id="ae-nav-menu">
             <li><a <?= $navAttrs('home') ?> href="<?= BASE_URL ?>/index.php?action=home">Home</a></li>
+            <li><a <?= $navAttrs('catalogue') ?> href="<?= BASE_URL ?>/index.php?action=products">Products</a></li>
             <li><a <?= $navAttrs('events') ?> href="<?= BASE_URL ?>/index.php?action=events">Events</a></li>
 
             <?php if ($isLoggedIn): ?>
@@ -69,15 +70,18 @@ $navAttrs = static function (string $page, string $extraClass = '') use ($curren
                             </span>
                         </div>
                         <a class="nav-dropdown-item" href="<?= BASE_URL ?>/index.php?action=dashboard">My Dashboard</a>
+                        <a class="nav-dropdown-item" href="<?= BASE_URL ?>/index.php?action=products">Browse Products</a>
                         <a class="nav-dropdown-item" href="<?= BASE_URL ?>/index.php?action=my_registrations">My Registrations</a>
                         <?php if ($isFarmer): ?>
                             <a class="nav-dropdown-item" href="<?= BASE_URL ?>/index.php?action=my_events">My Events</a>
                             <?php if ($canWrite): ?>
+                                <a class="nav-dropdown-item" href="<?= BASE_URL ?>/index.php?action=product_create">Add Product</a>
                                 <a class="nav-dropdown-item" href="<?= BASE_URL ?>/index.php?action=events_create">Publish Event</a>
                             <?php endif; ?>
                         <?php endif; ?>
                         <?php if ($isAdmin): ?>
                             <div class="nav-dropdown-sep"></div>
+                            <a class="nav-dropdown-item" href="<?= BASE_URL ?>/index.php?action=categories">Manage Categories</a>
                             <a class="nav-dropdown-item" href="<?= BASE_URL ?>/index.php?action=users">Manage Users</a>
                             <a class="nav-dropdown-item" href="<?= BASE_URL ?>/index.php?action=admin_events">Moderate Events</a>
                         <?php endif; ?>

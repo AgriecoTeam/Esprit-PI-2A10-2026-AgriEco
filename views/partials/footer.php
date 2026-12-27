@@ -24,6 +24,8 @@ $footerLoggedIn = $authController->isAuthenticated();
                 <h3>Navigation</h3>
                 <ul class="footer-links">
                     <li><a href="<?= BASE_URL ?>/index.php?action=home">Home</a></li>
+                    <li><a href="<?= BASE_URL ?>/index.php?action=products">Products</a></li>
+                    <li><a href="<?= BASE_URL ?>/index.php?action=categories">Categories</a></li>
                     <li><a href="<?= BASE_URL ?>/index.php?action=events">Events</a></li>
                     <?php if ($footerLoggedIn): ?>
                         <li><a href="<?= BASE_URL ?>/index.php?action=dashboard">Dashboard</a></li>

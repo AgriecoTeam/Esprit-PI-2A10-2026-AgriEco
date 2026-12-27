@@ -12,6 +12,7 @@ return [
     'public' => [
         'home', 'login', 'register', 'logout',
         'catalogue', 'produit_voir',
+        'products', 'product_show', 'categories',
     ],
 
     'rules' => [
@@ -33,10 +34,22 @@ return [
         'traitement_*'         => ['agriculteur'],
         'score_*'              => ['agriculteur'],
 
-        'produit_add'          => ['agriculteur'],
-        'produit_edit'         => ['agriculteur'],
-        'produit_delete'       => ['agriculteur'],
-        'produit_list'         => ['agriculteur'],
+        'produit_add'          => ['agriculteur', 'admin'],
+        'produit_edit'         => ['agriculteur', 'admin'],
+        'produit_delete'       => ['agriculteur', 'admin'],
+        'produit_list'         => ['agriculteur', 'admin'],
+
+        'product_create'       => ['agriculteur', 'admin'],
+        'product_edit'         => ['agriculteur', 'admin'],
+        'product_delete'       => ['agriculteur', 'admin'],
+
+        'category_create'      => ['admin'],
+        'category_delete'      => ['admin'],
+
+        'cart_add'             => ['client', 'agriculteur', 'association', 'admin'],
+        'place_command'        => ['client', 'agriculteur', 'association', 'admin'],
+        'product_eco_rate'     => ['client', 'agriculteur', 'association', 'admin'],
+
         'commande_*'           => ['client'],
         'avis_*'               => ['client'],
 
