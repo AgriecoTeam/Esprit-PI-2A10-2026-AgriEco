@@ -67,7 +67,7 @@ header(
     . "script-src 'self' 'sha256-" . $noValidateScriptHash . "'; "
     . "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
     . "font-src 'self' https://fonts.gstatic.com; "
-    . "img-src 'self' data:;"
+    . "img-src 'self' data: https://*.tile.openstreetmap.org;"
 );
 
 if (session_status() === PHP_SESSION_NONE) {
@@ -98,6 +98,8 @@ require_once __DIR__ . '/models/ProductModel.php';
 require_once __DIR__ . '/controllers/CategoryController.php';
 require_once __DIR__ . '/controllers/ProductController.php';
 require_once __DIR__ . '/controllers/ExploitationController.php';
+require_once __DIR__ . '/controllers/DonController.php';
+require_once __DIR__ . '/controllers/NotificationController.php';
 
 date_default_timezone_set('Africa/Tunis');
 
@@ -121,6 +123,15 @@ function flattenErrors(array $errors): string
 function inputString(array $source, string $key): string
 {
     return isset($source[$key]) && is_string($source[$key]) ? trim($source[$key]) : '';
+}
+
+// Module 6 : vérifie le jeton CSRF de tout formulaire POST du module anti-gaspillage
+function requireDonCsrf(AuthController $authController, bool $isPost, array $post): void
+{
+    if ($isPost && !$authController->verifyCsrfToken($post['csrf_token'] ?? null)) {
+        http_response_code(403);
+        exit('403 Forbidden : jeton CSRF invalide.');
+    }
 }
 
 function requireAdminAccess(AuthController $authController): void
@@ -148,6 +159,12 @@ function render(AuthController $authController, string $view, array $data = [], 
             }
         }
     }
+
+    // cloche du menu : nombre de notifications non lues de l'utilisateur connecté
+    global $notificationController;
+    $data['nbNotifications'] = isset($_SESSION['user_id'])
+        ? $notificationController->compterNonLues((int) $_SESSION['user_id'])
+        : 0;
 
     if (!array_key_exists('flash', $data)) {
         $data['flash'] = $_SESSION['flash'] ?? null;
@@ -180,6 +197,8 @@ try {
     $categoryController = new CategoryController();
     $productController = new ProductController();
     $exploitationController = new ExploitationController($authController);
+    $donController = new DonController();
+    $notificationController = new NotificationController();
 } catch (RuntimeException $e) {
     http_response_code(500);
     exit('Service temporarily unavailable.');
@@ -1571,6 +1590,573 @@ switch ($action) {
     case 'admin_parcelle_delete':
         $exploitationController->handle($action, $post);
         break;
+
+    // ------------------------------------------------ Module 6 : anti-gaspillage
+    case 'don_list':
+
+        $authController->requireRole('association');
+        requireDonCsrf($authController, $isPost, $post);
+
+        $filtres = [
+            'recherche' => inputString($_GET, 'recherche'),
+            'stock_min' => inputString($_GET, 'stock_min'),
+            'date_max' => inputString($_GET, 'date_max'),
+            'tri' => inputString($_GET, 'tri') ?: 'date_asc',
+            'ma_lat' => inputString($_GET, 'ma_lat'),
+            'ma_lng' => inputString($_GET, 'ma_lng'),
+        ];
+        $erreursFiltres = $donController->validerFiltresDons($filtres);
+
+        $dons = empty($erreursFiltres)
+            ? $donController->rechercherDonsDisponibles($filtres)
+            : $donController->listeDonsDisponibles();
+        $produits = $donController->produitsDisponibles();
+        $positionFournie = empty($erreursFiltres) && $filtres['ma_lat'] !== '' && $filtres['ma_lng'] !== '';
+        $marqueursCarte = $donController->preparerMarqueursCarte($dons);
+
+        render($authController, 'dons/don_list', [
+            'pageTitle' => 'Dons disponibles | AgriEco',
+            'currentPage' => 'don_list',
+            'dons' => $dons,
+            'produits' => $produits,
+            'filtres' => $filtres,
+            'erreursFiltres' => $erreursFiltres,
+            'positionFournie' => $positionFournie,
+            'marqueursCarte' => $marqueursCarte,
+            'extraScripts' => ['public/js/validation.js', 'public/libs/leaflet/leaflet.js', 'public/js/carte-dons.js'],
+        ]);
+        break;
+
+    case 'don_propose':
+
+        $authController->requireRole('agriculteur');
+        requireDonCsrf($authController, $isPost, $post);
+
+        $erreurs = [];
+        $old = [];
+
+        if ($isPost) {
+            $erreurs = $donController->validerNonVendu($post);
+            $erreurImage = $donController->controlerImage('image');
+            if ($erreurImage !== '') {
+                $erreurs['image'] = $erreurImage;
+            }
+            $old = $post;
+
+            if (empty($erreurs)) {
+                $latSaisie = trim((string) ($post['latitude'] ?? ''));
+                $lngSaisie = trim((string) ($post['longitude'] ?? ''));
+                $latitude = $latSaisie !== '' ? (float) str_replace(',', '.', $latSaisie) : null;
+                $longitude = $lngSaisie !== '' ? (float) str_replace(',', '.', $lngSaisie) : null;
+
+                $nonVendu = new NonVenduModel(
+                    null,
+                    trim($post['produit']),
+                    (float) str_replace(',', '.', $post['quantite_kg']),
+                    trim($post['date_limite']),
+                    'disponible',
+                    (int) $_SESSION['user_id'],
+                    $donController->enregistrerImage('image'),
+                    0,
+                    $latitude,
+                    $longitude
+                );
+
+                $donController->addNonVendu($nonVendu);
+                setFlash('success', 'Votre don a bien été proposé.');
+                redirect('don_propose');
+            }
+        }
+
+        render($authController, 'dons/don_propose', [
+            'pageTitle' => 'Proposer un don | AgriEco',
+            'currentPage' => 'don_propose',
+            'erreurs' => $erreurs,
+            'old' => $old,
+            'extraScripts' => ['public/js/validation.js', 'public/libs/leaflet/leaflet.js', 'public/js/carte-dons.js'],
+        ]);
+        break;
+
+    case 'don_demande':
+
+        $authController->requireRole('association');
+        requireDonCsrf($authController, $isPost, $post);
+
+        if (!$isPost) {
+            redirect('don_list');
+        }
+
+        $idDon = (int) ($post['id_non_vendu'] ?? 0);
+        $idAssociation = (int) $_SESSION['user_id'];
+        $don = $donController->getNonVendu($idDon);
+
+        $erreurs = $donController->validerDemande($post, $don);
+
+        if (empty($erreurs) && $donController->aDejaUneDemandeEnAttente($idDon, $idAssociation)) {
+            $erreurs['doublon'] = 'Vous avez déjà une demande en attente pour ce don.';
+        }
+
+        if (empty($erreurs)) {
+            $demande = new DemandeModel(
+                null,
+                (float) str_replace(',', '.', $post['quantite_kg']),
+                'en_attente',
+                '',
+                $idDon,
+                $idAssociation
+            );
+            $donController->addDemande($demande);
+            $notificationController->addNotification(new NotificationModel(
+                null,
+                $_SESSION['username'] . ' demande ' . $demande->getQuantiteKg() . ' kg de ' . $don['produit'] . '.',
+                'don_suivi',
+                0,
+                (int) $don['id_agriculteur']
+            ));
+            setFlash('success', 'Votre demande a bien été envoyée.');
+        } else {
+            setFlash('error', implode(' ', $erreurs));
+        }
+
+        redirect('don_list');
+
+    case 'don_demande_groupee':
+
+        $authController->requireRole('association');
+        requireDonCsrf($authController, $isPost, $post);
+
+        if (!$isPost) {
+            redirect('don_list');
+        }
+
+        $idAssociation = (int) $_SESSION['user_id'];
+        $erreurs = $donController->validerDemandeGroupee($post);
+
+        if (empty($erreurs)) {
+            $produit = trim($post['produit']);
+            $quantite = (float) str_replace(',', '.', $post['quantite_kg']);
+
+            $dons = $donController->donsPourRepartition($produit, $idAssociation);
+            $resultat = $donController->repartir($dons, $quantite);
+
+            if (empty($resultat['parts'])) {
+                setFlash('error', 'Aucun don disponible pour « ' . $produit . ' » (ou vous avez déjà une demande en attente sur ces dons).');
+            } else {
+                $donController->creerDemandesGroupees($resultat['parts'], $idAssociation);
+
+                $details = [];
+                foreach ($resultat['parts'] as $part) {
+                    $details[] = $part['quantite_kg'] . ' kg chez ' . $part['agriculteur'];
+                    $notificationController->addNotification(new NotificationModel(
+                        null,
+                        $_SESSION['username'] . ' demande ' . $part['quantite_kg'] . ' kg de ' . $produit . '.',
+                        'don_suivi',
+                        0,
+                        (int) $part['id_agriculteur']
+                    ));
+                }
+                $message = 'Demande envoyée : ' . implode(', ', $details) . '.';
+
+                if ($resultat['manque'] > 0) {
+                    $message .= ' Il manque ' . $resultat['manque'] . ' kg : pas assez de stock disponible.';
+                }
+                setFlash($resultat['manque'] > 0 ? 'warning' : 'success', $message);
+            }
+        } else {
+            setFlash('error', implode(' ', $erreurs));
+        }
+
+        redirect('don_list');
+
+    case 'don_mes_demandes':     // association : suivre ses demandes, annuler une demande en attente
+
+        $authController->requireRole('association');
+        requireDonCsrf($authController, $isPost, $post);
+
+        $idAssociation = (int) $_SESSION['user_id'];
+
+        if ($isPost) {
+            $demande = $donController->getDemande((int) ($post['id_demande'] ?? 0));
+
+            // règle : seulement MA demande, et seulement si elle est encore en attente
+            if (!$demande || (int) $demande['id_association'] !== $idAssociation
+                || $demande['statut'] !== 'en_attente') {
+                setFlash('error', 'Cette demande ne peut pas être annulée.');
+            } else {
+                $donController->deleteDemande($demande['id']);
+                setFlash('success', 'Votre demande a été annulée.');
+            }
+            redirect('don_mes_demandes');
+        }
+
+        $mesDemandes = $donController->listeDemandesAssociation($idAssociation);
+        render($authController, 'dons/don_mes_demandes', [
+            'pageTitle' => 'Mes demandes | AgriEco',
+            'currentPage' => 'don_mes_demandes',
+            'mesDemandes' => $mesDemandes,
+            'extraScripts' => ['public/js/confirmation.js'],
+        ]);
+        break;
+
+    case 'don_qr':
+
+        $authController->requireRole('association');
+
+        $idAssociation = (int) $_SESSION['user_id'];
+        $idDemande = (int) ($_GET['id'] ?? 0);
+        $demande = $donController->getDemande($idDemande);
+
+        if (
+            !$demande
+            || (int) $demande['id_association'] !== $idAssociation
+            || $demande['statut'] !== 'acceptee'
+            || empty($demande['code_retrait'])
+        ) {
+            http_response_code(403);
+            exit('403 Forbidden : accès refusé à ce bon de retrait.');
+        }
+
+        header('Content-Type: image/png');
+        header('Cache-Control: private, no-store');
+        echo $donController->genererQrPng($demande['code_retrait']);
+        exit;
+
+    case 'don_suivi':
+
+        $authController->requireRole('agriculteur');
+        requireDonCsrf($authController, $isPost, $post);
+
+        $idAgriculteur = (int) $_SESSION['user_id'];
+
+        if ($isPost) {
+            $demande = $donController->getDemande((int) ($post['id_demande'] ?? 0));
+            $don = $demande
+                ? $donController->getNonVendu($demande['id_non_vendu'])
+                : null;
+
+            if (
+                !$don
+                || (int) $don['id_agriculteur'] !== $idAgriculteur
+                || $demande['statut'] !== 'en_attente'
+            ) {
+                setFlash('error', 'Action impossible sur cette demande.');
+            } elseif (($post['reponse'] ?? '') === 'acceptee') {
+                if ((float) $demande['quantite_kg'] > (float) $don['quantite_kg']) {
+                    setFlash('error', 'Stock insuffisant pour accepter.');
+                } else {
+                    $codeRetrait = $donController->accepterDemande($demande, $don);
+                    $notificationController->addNotification(new NotificationModel(
+                        null,
+                        'Demande acceptée : ' . $don['produit'] . ' chez ' . $_SESSION['username'] . '. Votre bon de retrait est prêt.',
+                        'don_mes_demandes',
+                        0,
+                        (int) $demande['id_association']
+                    ));
+                    if ($donController->notifierAcceptation($demande['id'], $codeRetrait)) {
+                        setFlash('success', 'Demande acceptée, stock mis à jour et e-mail envoyé.');
+                    } else {
+                        setFlash('warning', "Demande acceptée, mais l'e-mail n'a pas pu être envoyé.");
+                    }
+                }
+            } else {
+                $donController->refuserDemande($demande['id']);
+                $notificationController->addNotification(new NotificationModel(
+                    null,
+                    'Demande refusée : ' . $don['produit'] . ' chez ' . $_SESSION['username'] . '.',
+                    'don_mes_demandes',
+                    0,
+                    (int) $demande['id_association']
+                ));
+                if ($donController->notifierRefus($demande['id'])) {
+                    setFlash('success', 'Demande refusée et e-mail envoyé.');
+                } else {
+                    setFlash('warning', "Demande refusée, mais l'e-mail n'a pas pu être envoyé.");
+                }
+            }
+
+            redirect('don_suivi');
+        }
+
+        $mesDons = $donController->listeDonsAgriculteur($idAgriculteur);
+        $demandesRecues = $donController->listeDemandesRecues($idAgriculteur);
+
+        render($authController, 'dons/don_suivi', [
+            'pageTitle' => 'Mes dons | AgriEco',
+            'currentPage' => 'don_suivi',
+            'mesDons' => $mesDons,
+            'demandesRecues' => $demandesRecues,
+            'extraScripts' => ['public/js/validation.js'],
+        ]);
+        break;
+
+    case 'don_retrait':
+
+        $authController->requireRole('agriculteur');
+        requireDonCsrf($authController, $isPost, $post);
+
+        if (!$isPost) {
+            redirect('don_suivi');
+        }
+
+        $erreurs = $donController->validerCodeRetrait($post);
+        if (!empty($erreurs)) {
+            setFlash('error', implode(' ', $erreurs));
+            redirect('don_suivi');
+        }
+
+        $resultat = $donController->confirmerRetrait($post['code_retrait'], (int) $_SESSION['user_id']);
+        if ($resultat['succes']) {
+            $demande = $donController->getDemandeParCode($post['code_retrait']);
+            $notificationController->addNotification(new NotificationModel(
+                null,
+                'Retrait confirmé : ' . $demande['produit'] . ' chez ' . $_SESSION['username'] . '.',
+                'don_mes_demandes',
+                0,
+                (int) $demande['id_association']
+            ));
+        }
+        setFlash($resultat['succes'] ? 'success' : 'error', $resultat['message']);
+        redirect('don_suivi');
+
+    case 'don_modifier':
+
+        $authController->requireRole('agriculteur');
+        requireDonCsrf($authController, $isPost, $post);
+
+        $idAgriculteur = (int) $_SESSION['user_id'];
+        $id = (int) ($_GET['id'] ?? $post['id'] ?? 0);
+        $don = $donController->getNonVendu($id);
+
+        if (!$don || (int) $don['id_agriculteur'] !== $idAgriculteur) {
+            setFlash('error', 'Don introuvable ou accès refusé.');
+            redirect('don_suivi');
+        }
+
+        $erreurs = [];
+        $old = $don;
+
+        if ($isPost) {
+            $erreurs = $donController->validerNonVendu($post);
+            $erreurImage = $donController->controlerImage('image');
+            if ($erreurImage !== '') {
+                $erreurs['image'] = $erreurImage;
+            }
+            $old = array_merge($don, $post);
+
+            if (empty($erreurs)) {
+                $quantite = (float) str_replace(',', '.', $post['quantite_kg']);
+                $statut = ($quantite <= 0) ? 'epuise' : 'disponible';
+
+                // nouvelle image : on la range et on supprime l'ancienne ; sinon on garde l'ancienne
+                $image = $don['image'];
+                $nouvelleImage = $donController->enregistrerImage('image');
+                if ($nouvelleImage !== null) {
+                    $donController->supprimerImage($image);
+                    $image = $nouvelleImage;
+                }
+
+                $latSaisie = trim((string) ($post['latitude'] ?? ''));
+                $lngSaisie = trim((string) ($post['longitude'] ?? ''));
+                $latitude = $latSaisie !== '' ? (float) str_replace(',', '.', $latSaisie) : null;
+                $longitude = $lngSaisie !== '' ? (float) str_replace(',', '.', $lngSaisie) : null;
+
+                $nonVendu = new NonVenduModel(
+                    $id,
+                    trim($post['produit']),
+                    $quantite,
+                    trim($post['date_limite']),
+                    $statut,
+                    $idAgriculteur,
+                    $image,
+                    (int) ($don['alerte_envoyee'] ?? 0),
+                    $latitude,
+                    $longitude
+                );
+
+                $donController->updateNonVendu($nonVendu, $id);
+                setFlash('success', 'Votre don a bien été modifié.');
+                redirect('don_suivi');
+            }
+        }
+
+        render($authController, 'dons/don_modifier', [
+            'pageTitle' => 'Modifier mon don | AgriEco',
+            'currentPage' => 'don_suivi',
+            'id' => $id,
+            'don' => $don,
+            'erreurs' => $erreurs,
+            'old' => $old,
+            'extraScripts' => ['public/js/validation.js', 'public/libs/leaflet/leaflet.js', 'public/js/carte-dons.js'],
+        ]);
+        break;
+
+    case 'admin_dons':
+
+        requireAdminAccess($authController);
+        requireDonCsrf($authController, $isPost, $post);
+
+        $dons = $donController->listeNonVendus();
+        $demandes = $donController->listeDemandes();
+        $statsResume = $donController->statsResume();
+
+        render($authController, 'dons/admin_dons', [
+            'pageTitle' => 'Anti-gaspillage | AgriEco',
+            'currentPage' => 'dons',
+            'adminSection' => 'Anti-gaspillage',
+            'dons' => $dons,
+            'demandes' => $demandes,
+            'statsResume' => $statsResume,
+            'extraScripts' => ['public/js/confirmation.js'],
+        ], 'layout_admin');
+        break;
+
+    case 'admin_dons_stats':
+
+        requireAdminAccess($authController);
+
+        $statsResume = $donController->statsResume();
+        $statsParProduit = $donController->statsParProduit();
+        $statsParAgriculteur = $donController->statsParAgriculteur();
+        $statsParAssociation = $donController->statsParAssociation();
+
+        render($authController, 'dons/admin_dons_stats', [
+            'pageTitle' => 'Statistiques anti-gaspillage | AgriEco',
+            'currentPage' => 'dons',
+            'adminSection' => 'Statistiques anti-gaspillage',
+            'statsResume' => $statsResume,
+            'statsParProduit' => $statsParProduit,
+            'statsParAgriculteur' => $statsParAgriculteur,
+            'statsParAssociation' => $statsParAssociation,
+        ], 'layout_admin');
+        break;
+
+    case 'admin_dons_export_csv':
+
+        requireAdminAccess($authController);
+
+        $type = inputString($_GET, 'type');
+        $donController->exporterCsv($type === 'demandes' ? 'demandes' : 'dons');
+        exit;
+
+    case 'admin_dons_export_pdf':
+
+        requireAdminAccess($authController);
+
+        $donController->exporterPdf('D');
+        exit;
+
+    case 'admin_dons_alertes':
+
+        requireAdminAccess($authController);
+        requireDonCsrf($authController, $isPost, $post);
+
+        if (!$isPost) {
+            redirect('admin_dons');
+        }
+
+        $donsAlertes = $donController->donsProchesExpiration();
+        $bilan = $donController->envoyerAlertesExpiration();
+
+        // notification dans le site, même si l'e-mail échoue ; le don est alors marqué comme alerté
+        foreach ($donsAlertes as $don) {
+            $notificationController->addNotification(new NotificationModel(
+                null,
+                'Votre don ' . $don['produit'] . ' expire le ' . date('d/m/Y', strtotime($don['date_limite'])) . '.',
+                'don_suivi',
+                0,
+                (int) $don['id_agriculteur']
+            ));
+        }
+        $donController->marquerDonsAlertes(array_column($donsAlertes, 'id'));
+
+        if ($bilan['nb_dons'] === 0) {
+            setFlash('info', "Aucun don disponible n'expire dans les 2 prochains jours (ou déjà alerté).");
+        } elseif ($bilan['nb_echecs'] > 0) {
+            setFlash(
+                'warning',
+                'Agriculteurs prévenus dans le site. E-mails envoyés : ' . $bilan['nb_envoyes'] . ', échecs : ' . $bilan['nb_echecs'] . '.'
+            );
+        } else {
+            setFlash(
+                'success',
+                'Alerte envoyée à ' . $bilan['nb_envoyes'] . ' agriculteur(s) pour ' . $bilan['nb_dons'] . ' don(s).'
+            );
+        }
+
+        redirect('admin_dons');
+
+    case 'admin_don_delete':
+
+        requireAdminAccess($authController);
+        requireDonCsrf($authController, $isPost, $post);
+
+        if (!$isPost) {
+            redirect('admin_dons');
+        }
+
+        $id = (int) ($post['id'] ?? 0);
+        if ($id > 0) {
+            $donController->deleteNonVendu($id);
+            setFlash('success', 'Don supprimé avec succès.');
+        }
+
+        redirect('admin_dons');
+
+    case 'admin_demande_delete':
+
+        requireAdminAccess($authController);
+        requireDonCsrf($authController, $isPost, $post);
+
+        if (!$isPost) {
+            redirect('admin_dons');
+        }
+
+        $id = (int) ($post['id'] ?? 0);
+        if ($id > 0) {
+            $donController->deleteDemande($id);
+            setFlash('success', 'Demande supprimée avec succès.');
+        }
+
+        redirect('admin_dons');
+
+    // ------------------------------------------------ Notifications dans le site
+    case 'notifications':     // GET : la liste ; POST : tout marquer comme lu
+
+        if (!$authController->isAuthenticated()) {
+            redirect('login');
+        }
+        requireDonCsrf($authController, $isPost, $post);
+
+        $idUser = (int) $_SESSION['user_id'];
+
+        if ($isPost) {
+            $notificationController->marquerToutesLues($idUser);
+            redirect('notifications');
+        }
+
+        render($authController, 'notifications', [
+            'pageTitle' => 'Mes notifications | AgriEco',
+            'currentPage' => 'notifications',
+            'notifications' => $notificationController->listeNotifications($idUser),
+        ]);
+        break;
+
+    case 'notification_ouvrir':     // marque UNE notification comme lue, puis ouvre la page concernée
+
+        if (!$authController->isAuthenticated()) {
+            redirect('login');
+        }
+        requireDonCsrf($authController, $isPost, $post);
+
+        $idUser = (int) $_SESSION['user_id'];
+        $notification = $notificationController->getNotification((int) ($post['id_notification'] ?? 0), $idUser);
+
+        if (!$notification) {
+            redirect('notifications');
+        }
+
+        $notificationController->marquerLue($notification['id'], $idUser);
+        redirect($notification['page']);
 
     default:
         http_response_code(404);

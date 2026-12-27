@@ -2875,3 +2875,5 @@ body.front-office .ae-dock .ae-dock-item:not(.is-active):hover{
   body.front-office .ae-dock :is(.ae-dock-item,.ae-rail-btn,.ae-dock-collapse):hover::after{animation:ae-dock-sheen .6s var(--ease) both}
 }
 @keyframes ae-dock-sheen{from{opacity:1;background-position:100% 0}to{opacity:1;background-position:0 0}}
+
+body.front-office .badge-role-association{background:#f0c27a;color:#1f2a10}
