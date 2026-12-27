@@ -5,10 +5,10 @@ require_once __DIR__ . '/../models/UserModel.php';
 
 class AuthController
 {
+    // Roles a visitor may choose. "admin" is not in this list, so it cannot be self-assigned.
     private const PUBLIC_ROLES = ['client', 'agriculteur', 'association'];
     private const ALL_ROLES = ['agriculteur', 'client', 'association', 'admin'];
     private const SESSION_LIFETIME = 1800;
-    private const LOGIN_URL = '/agrieco/index.php?action=login';
     private const DUMMY_HASH = '$2b$10$5K4DgXhuS5A3oAQAs7VGVukB/gZYaDijfN26n8F2sy.8ZK6W7Qete';
 
     private PDO $db;
@@ -71,10 +71,93 @@ class AuthController
         return true;
     }
 
-    public function requireAuth(): void
+    public function getLoginUrl(): string
+    {
+        $base = defined('BASE_URL') ? BASE_URL : '/agrieco';
+        return $base . '/index.php?action=login';
+    }
+
+    public function isAjaxRequest(): bool
+    {
+        $xhr = strtolower((string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? ''));
+        $accept = strtolower((string) ($_SERVER['HTTP_ACCEPT'] ?? ''));
+        return $xhr === 'xmlhttprequest' || str_contains($accept, 'application/json');
+    }
+
+    public function sanitizeRedirectTarget(?string $target): ?string
+    {
+        if ($target === null) {
+            return null;
+        }
+        $target = trim($target);
+        if ($target === '' || strlen($target) > 500) {
+            return null;
+        }
+        if (str_contains($target, "\r") || str_contains($target, "\n")) {
+            return null;
+        }
+        if (preg_match('#^(https?:)?//#i', $target)) {
+            return null;
+        }
+        if (str_starts_with($target, 'index.php?')) {
+            return $target;
+        }
+        if (str_starts_with($target, '?')) {
+            return 'index.php' . $target;
+        }
+        return null;
+    }
+
+    public function syncSessionUser(): void
+    {
+        if (empty($_SESSION['user_id'])) {
+            return;
+        }
+
+        $stmt = $this->db->prepare(
+            'SELECT id, username, role, can_write, full_name, avatar FROM users WHERE id = :id LIMIT 1'
+        );
+        $stmt->execute(['id' => (int) $_SESSION['user_id']]);
+        $row = $stmt->fetch();
+
+        if (!$row) {
+            $this->logout();
+            return;
+        }
+
+        $_SESSION['username'] = $row['username'];
+        $_SESSION['role'] = $row['role'];
+        $_SESSION['can_write'] = (int) $row['can_write'];
+        $_SESSION['full_name'] = $row['full_name'] ?? '';
+        $_SESSION['avatar'] = $row['avatar'] ?? '';
+    }
+
+    public function requireAuth(?string $intendedUrl = null): void
     {
         if (!$this->isAuthenticated()) {
-            header('Location: ' . self::LOGIN_URL);
+            $safeTarget = $this->sanitizeRedirectTarget($intendedUrl);
+            if ($safeTarget === null && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+                $query = (string) ($_SERVER['QUERY_STRING'] ?? '');
+                $candidate = $query !== '' ? 'index.php?' . $query : 'index.php?action=feed';
+                $safeTarget = $this->sanitizeRedirectTarget($candidate);
+            }
+            if ($safeTarget !== null) {
+                $_SESSION['redirect_after_login'] = $safeTarget;
+            }
+
+            if ($this->isAjaxRequest()) {
+                http_response_code(401);
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode([
+                    'success' => false,
+                    'error' => 'Authentication required.',
+                    'redirect' => $this->getLoginUrl(),
+                ]);
+                exit;
+            }
+
+            $_SESSION['flash'] = ['type' => 'warning', 'message' => 'Please log in to continue.'];
+            header('Location: ' . $this->getLoginUrl());
             exit;
         }
     }
@@ -89,9 +172,21 @@ class AuthController
         $this->requireAuth();
 
         if (!$this->hasRole($role)) {
+            if ($this->isAjaxRequest()) {
+                http_response_code(403);
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['success' => false, 'error' => 'Forbidden.']);
+                exit;
+            }
             http_response_code(403);
             exit('403 Forbidden');
         }
+    }
+
+    public function getRedirectAction(): string
+    {
+        // Admins go to the back-office panel; all other roles go to the user dashboard.
+        return $this->hasRole('admin') ? 'admin' : 'dashboard';
     }
 
     public function canWrite(): bool
@@ -104,8 +199,14 @@ class AuthController
         $this->requireAuth();
 
         if (!$this->canWrite()) {
+            if ($this->isAjaxRequest()) {
+                http_response_code(403);
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['success' => false, 'error' => 'Your account is currently in read-only mode.']);
+                exit;
+            }
             http_response_code(403);
-            exit('403 Forbidden');
+            exit('403 Forbidden: Your account is currently in read-only mode.');
         }
     }
 
@@ -151,6 +252,7 @@ class AuthController
             $errors['password_confirm'] = 'Passwords do not match.';
         }
 
+        // Server decides the allowed role and write flag; "admin" can never be chosen at signup.
         if (!in_array($role, self::PUBLIC_ROLES, true)) {
             $errors['role'] = 'Invalid role selected.';
         }
@@ -175,6 +277,7 @@ class AuthController
             return ['success' => false, 'errors' => $errors];
         }
 
+        // Store the hash only. The plain password is never written to the database.
         $hash = password_hash($password, PASSWORD_DEFAULT);
 
         try {
@@ -211,8 +314,6 @@ class AuthController
 
         if ($email === '') {
             $errors['email'] = 'Email is required.';
-        } elseif (strlen($email) > 150 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            $errors['email'] = 'Email address is invalid.';
         }
 
         if ($password === '') {
@@ -224,18 +325,21 @@ class AuthController
         }
 
         $stmt = $this->db->prepare(
-            'SELECT id, username, email, password, role, can_write FROM users WHERE email = :email LIMIT 1'
+            'SELECT id, username, email, password, role, can_write, full_name, avatar FROM users WHERE email = :email LIMIT 1'
         );
         $stmt->execute(['email' => $email]);
         $user = $stmt->fetch();
 
+        // Unknown email still runs password_verify on a dummy hash, so the response time stays similar.
         $hash = $user['password'] ?? self::DUMMY_HASH;
         $passwordValid = password_verify($password, $hash);
 
+        // One generic message: do not say whether the email exists.
         if (!$user || !$passwordValid) {
             return ['success' => false, 'errors' => ['general' => 'Incorrect email or password.']];
         }
 
+        // Replace the session id so a cookie captured before login cannot be reused.
         session_regenerate_id(true);
 
         unset($_SESSION['csrf_token']);
@@ -243,6 +347,8 @@ class AuthController
         $_SESSION['username'] = $user['username'];
         $_SESSION['role'] = $user['role'];
         $_SESSION['can_write'] = (int) $user['can_write'];
+        $_SESSION['full_name'] = $user['full_name'] ?? '';
+        $_SESSION['avatar'] = $user['avatar'] ?? '';
         $_SESSION['last_activity'] = time();
 
         return ['success' => true, 'errors' => []];
@@ -250,6 +356,7 @@ class AuthController
 
     public function logout(): void
     {
+        // Drop session data, expire the cookie, then destroy the session on the server.
         $_SESSION = [];
 
         if (ini_get('session.use_cookies')) {
@@ -260,7 +367,7 @@ class AuthController
                 'domain' => $params['domain'],
                 'secure' => $params['secure'],
                 'httponly' => $params['httponly'],
-                'samesite' => $params['samesite'] ?? 'Lax',
+                'samesite' => $params['samesite'] ?: 'Lax',
             ]);
         }
 
@@ -272,7 +379,7 @@ class AuthController
     public function findById(int $id): ?UserModel
     {
         $stmt = $this->db->prepare(
-            'SELECT id, username, email, role, can_write, created_at FROM users WHERE id = :id LIMIT 1'
+            'SELECT id, username, email, role, can_write, full_name, bio, location, avatar, created_at FROM users WHERE id = :id LIMIT 1'
         );
         $stmt->execute(['id' => $id]);
         $row = $stmt->fetch();
@@ -283,7 +390,7 @@ class AuthController
     public function getAllUsers(): array
     {
         $stmt = $this->db->query(
-            'SELECT id, username, email, role, can_write, created_at FROM users ORDER BY id ASC'
+            'SELECT id, username, email, role, can_write, full_name, bio, location, avatar, created_at FROM users ORDER BY id ASC'
         );
 
         return array_map([UserModel::class, 'fromArray'], $stmt->fetchAll());
@@ -304,6 +411,77 @@ class AuthController
         $stmt->execute(['role' => $role]);
 
         return (int) $stmt->fetchColumn();
+    }
+
+    public function updateProfile(array $post): array
+    {
+        $this->requireAuth();
+
+        if (!$this->verifyCsrfToken($post['csrf_token'] ?? null)) {
+            return ['success' => false, 'errors' => ['csrf' => 'Invalid or expired security token.']];
+        }
+
+        $userId = (int) ($_SESSION['user_id'] ?? 0);
+        $errors = [];
+
+        $username = trim((string) ($post['username'] ?? ''));
+        $email = strtolower(trim((string) ($post['email'] ?? '')));
+        $password = (string) ($post['password'] ?? '');
+
+        if ($username === '') {
+            $errors['username'] = 'Username is required.';
+        } elseif (strlen($username) < 3 || strlen($username) > 50) {
+            $errors['username'] = 'Username must be between 3 and 50 characters.';
+        } elseif (!preg_match('/^[A-Za-z0-9_.-]+$/', $username)) {
+            $errors['username'] = 'Username may only contain letters, numbers, dots, hyphens and underscores.';
+        }
+
+        if ($email === '') {
+            $errors['email'] = 'Email is required.';
+        } elseif (strlen($email) > 150 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $errors['email'] = 'Email address is invalid.';
+        }
+
+        if ($password !== '') {
+            if (strlen($password) < 8) {
+                $errors['password'] = 'Password must be at least 8 characters.';
+            } elseif (!preg_match('/[A-Z]/', $password) || !preg_match('/[a-z]/', $password) || !preg_match('/[0-9]/', $password)) {
+                $errors['password'] = 'Password must contain an uppercase letter, a lowercase letter and a digit.';
+            }
+        }
+
+        if (!empty($errors)) {
+            return ['success' => false, 'errors' => $errors];
+        }
+
+        $stmt = $this->db->prepare('SELECT id FROM users WHERE username = :username AND id != :id LIMIT 1');
+        $stmt->execute(['username' => $username, 'id' => $userId]);
+        if ($stmt->fetch()) {
+            $errors['username'] = 'Username is already taken.';
+        }
+
+        $stmt = $this->db->prepare('SELECT id FROM users WHERE email = :email AND id != :id LIMIT 1');
+        $stmt->execute(['email' => $email, 'id' => $userId]);
+        if ($stmt->fetch()) {
+            $errors['email'] = 'Email is already registered.';
+        }
+
+        if (!empty($errors)) {
+            return ['success' => false, 'errors' => $errors];
+        }
+
+        if ($password !== '') {
+            $hash = password_hash($password, PASSWORD_DEFAULT);
+            $stmt = $this->db->prepare('UPDATE users SET username = :username, email = :email, password = :password WHERE id = :id');
+            $stmt->execute(['username' => $username, 'email' => $email, 'password' => $hash, 'id' => $userId]);
+        } else {
+            $stmt = $this->db->prepare('UPDATE users SET username = :username, email = :email WHERE id = :id');
+            $stmt->execute(['username' => $username, 'email' => $email, 'id' => $userId]);
+        }
+
+        $_SESSION['username'] = $username;
+
+        return ['success' => true, 'errors' => []];
     }
 
     public function updateUserAccess(array $post): array

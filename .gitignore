@@ -7,8 +7,6 @@ Thumbs.db
 config/mail.php
 uploads/*
 !uploads/.gitkeep
-assets/uploads/events/*
-!assets/uploads/events/.gitkeep
 cache/
 tmp/
 *.tmp

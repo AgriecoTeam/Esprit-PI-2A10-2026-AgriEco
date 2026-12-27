@@ -8,6 +8,10 @@ class UserModel
     private string $password = '';
     private string $role = 'client';
     private bool $canWrite = true;
+    private string $fullName = '';
+    private string $bio = '';
+    private string $location = '';
+    private string $avatar = '';
     private ?string $createdAt = null;
 
     public function getId(): ?int
@@ -87,6 +91,55 @@ class UserModel
         return $this;
     }
 
+    public function getFullName(): string
+    {
+        return $this->fullName;
+    }
+
+    public function setFullName(string $fullName): self
+    {
+        $this->fullName = $fullName;
+        return $this;
+    }
+
+    public function getDisplayName(): string
+    {
+        return $this->fullName !== '' ? $this->fullName : $this->username;
+    }
+
+    public function getBio(): string
+    {
+        return $this->bio;
+    }
+
+    public function setBio(string $bio): self
+    {
+        $this->bio = $bio;
+        return $this;
+    }
+
+    public function getLocation(): string
+    {
+        return $this->location;
+    }
+
+    public function setLocation(string $location): self
+    {
+        $this->location = $location;
+        return $this;
+    }
+
+    public function getAvatar(): string
+    {
+        return $this->avatar;
+    }
+
+    public function setAvatar(string $avatar): self
+    {
+        $this->avatar = $avatar;
+        return $this;
+    }
+
     public static function fromArray(array $row): self
     {
         $user = new self();
@@ -108,6 +161,18 @@ class UserModel
         }
         if (isset($row['can_write'])) {
             $user->setCanWrite((int) $row['can_write'] === 1);
+        }
+        if (isset($row['full_name'])) {
+            $user->setFullName((string) $row['full_name']);
+        }
+        if (isset($row['bio'])) {
+            $user->setBio((string) $row['bio']);
+        }
+        if (isset($row['location'])) {
+            $user->setLocation((string) $row['location']);
+        }
+        if (isset($row['avatar'])) {
+            $user->setAvatar((string) $row['avatar']);
         }
         if (isset($row['created_at'])) {
             $user->setCreatedAt((string) $row['created_at']);

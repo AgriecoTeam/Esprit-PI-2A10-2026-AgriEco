@@ -1,6 +1,7 @@
 <?php
 $errors = $errors ?? [];
 $old = $old ?? ['email' => ''];
+// Escape every dynamic output with htmlspecialchars() to prevent XSS.
 $esc = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 $hasEmailError = isset($errors['email']);
 $hasPasswordError = isset($errors['password']);
@@ -26,24 +27,25 @@ $hasPasswordError = isset($errors['password']);
             </div>
         <?php endif; ?>
 
-        <form method="post" action="<?= BASE_URL ?>/index.php?action=login" novalidate>
+        <form method="post" action="<?= BASE_URL ?>/index.php?action=login" novalidate data-validate-form="login">
             <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
+            <?php if (!empty($redirectTarget)): ?>
+                <input type="hidden" name="redirect" value="<?= $esc($redirectTarget) ?>">
+            <?php endif; ?>
 
             <div class="form-group">
                 <label for="email">Email address</label>
                 <input
-                    type="email"
+                    type="text"
+                    inputmode="email"
                     id="email"
                     name="email"
                     class="form-control<?= $hasEmailError ? ' is-invalid' : '' ?>"
                     value="<?= $esc($old['email'] ?? '') ?>"
-                    maxlength="150"
                     autocomplete="email"
                     <?= $hasEmailError ? 'aria-invalid="true"' : '' ?>
-                    required
                     autofocus
                 >
-                <div class="field-error" aria-live="polite"><?= $esc($errors['email'] ?? '') ?></div>
             </div>
 
             <div class="form-group">
@@ -55,9 +57,7 @@ $hasPasswordError = isset($errors['password']);
                     class="form-control<?= $hasPasswordError ? ' is-invalid' : '' ?>"
                     autocomplete="current-password"
                     <?= $hasPasswordError ? 'aria-invalid="true"' : '' ?>
-                    required
                 >
-                <div class="field-error" aria-live="polite"><?= $esc($errors['password'] ?? '') ?></div>
             </div>
 
             <button type="submit" class="btn btn-primary btn-block">Log in</button>

@@ -112,7 +112,7 @@ $endLabel = $endTs !== false ? date('D, d M Y · H:i', $endTs) : $event->getEndD
                     </button>
                 </form>
 
-                <form method="post" action="<?= BASE_URL ?>/index.php?action=admin_events_reject" class="mb-3" novalidate>
+                <form method="post" action="<?= BASE_URL ?>/index.php?action=admin_events_reject" class="mb-3" novalidate data-validate-form="event_reject">
                     <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
                     <input type="hidden" name="event_id" value="<?= $esc($eventId) ?>">
                     <div class="form-group">
@@ -122,9 +122,7 @@ $endLabel = $endTs !== false ? date('D, d M Y · H:i', $endTs) : $event->getEndD
                             name="rejection_reason"
                             rows="3"
                             class="form-control<?= isset($errors['rejection_reason']) ? ' is-invalid' : '' ?>"
-                            minlength="5"
                             <?= isset($errors['rejection_reason']) ? 'aria-invalid="true"' : '' ?>
-                            required
                             placeholder="Explain why the farmer needs to update or revise this event..."
                         ><?= $esc($oldReason) ?></textarea>
                         <div class="field-error" aria-live="polite"><?= $esc($errors['rejection_reason'] ?? '') ?></div>

@@ -46,6 +46,7 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
             method="post"
             action="<?= BASE_URL ?>/index.php?action=<?= $isEdit ? 'admin_events_cat_update&amp;id=' . $esc($editCategory->getId()) : 'admin_events_cat_store' ?>"
             novalidate
+            data-validate-form="event_category"
         >
             <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
             <div class="form-row">
@@ -57,10 +58,7 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                         name="name"
                         class="form-control<?= $invalid('name') ?>"
                         value="<?= $esc($oldCategory['name'] ?? '') ?>"
-                        minlength="2"
-                        maxlength="100"
                         <?= $ariaInvalid('name') ?>
-                        required
                     >
                     <div class="field-error" aria-live="polite"><?= $esc($errors['name'] ?? '') ?></div>
                 </div>
@@ -73,9 +71,7 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                         name="icon"
                         class="form-control<?= $invalid('icon') ?>"
                         value="<?= $esc($oldCategory['icon'] ?? '🌱') ?>"
-                        maxlength="16"
                         <?= $ariaInvalid('icon') ?>
-                        required
                     >
                     <div class="field-error" aria-live="polite"><?= $esc($errors['icon'] ?? '') ?></div>
                 </div>
@@ -90,7 +86,6 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                         name="description"
                         class="form-control<?= $invalid('description') ?>"
                         value="<?= $esc($oldCategory['description'] ?? '') ?>"
-                        maxlength="500"
                         <?= $ariaInvalid('description') ?>
                     >
                     <div class="field-error" aria-live="polite"><?= $esc($errors['description'] ?? '') ?></div>

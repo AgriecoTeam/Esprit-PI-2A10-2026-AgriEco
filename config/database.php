@@ -4,6 +4,8 @@ class Database
 {
     private static ?PDO $connexion = null;
 
+    private static ?Database $instance = null;
+
     private function __construct()
     {
     }
@@ -37,5 +39,20 @@ class Database
         }
 
         return self::$connexion;
+    }
+
+    // Compatibilité avec l'ancien code : Database::getInstance()->getConnection()
+    public static function getInstance(): Database
+    {
+        if (self::$instance === null) {
+            self::$instance = new Database();
+        }
+
+        return self::$instance;
+    }
+
+    public function getConnection(): PDO
+    {
+        return self::getConnexion();
     }
 }

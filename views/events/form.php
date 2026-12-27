@@ -63,7 +63,7 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
             </div>
         <?php endif; ?>
 
-        <form method="post" action="<?= $esc($formAction) ?>" enctype="multipart/form-data" id="ev-event-form" novalidate>
+        <form method="post" action="<?= $esc($formAction) ?>" enctype="multipart/form-data" id="ev-event-form" novalidate data-validate-form="event_form">
             <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
             <?php if ($isEdit): ?>
                 <input type="hidden" name="id" value="<?= $esc($eventId) ?>">
@@ -80,10 +80,7 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                     name="title"
                     class="form-control<?= $invalid('title') ?>"
                     value="<?= $esc($old['title'] ?? '') ?>"
-                    minlength="3"
-                    maxlength="120"
                     <?= $ariaInvalid('title') ?>
-                    required
                 >
                 <p class="form-hint">3 to 120 characters.</p>
                 <div class="field-error" aria-live="polite"><?= $esc($errors['title'] ?? '') ?></div>
@@ -97,7 +94,6 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                         name="category_id"
                         class="form-control<?= $invalid('category_id') ?>"
                         <?= $ariaInvalid('category_id') ?>
-                        required
                     >
                         <option value="">Select a category</option>
                         <?php foreach ($categories as $cat): ?>
@@ -119,7 +115,6 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                         name="governorate"
                         class="form-control<?= $invalid('governorate') ?>"
                         <?= $ariaInvalid('governorate') ?>
-                        required
                     >
                         <option value="">Select governorate</option>
                         <?php foreach ($governorates as $gov): ?>
@@ -143,9 +138,7 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                     name="address"
                     class="form-control<?= $invalid('address') ?>"
                     value="<?= $esc($old['address'] ?? '') ?>"
-                    maxlength="255"
                     <?= $ariaInvalid('address') ?>
-                    required
                 >
                 <div class="field-error" aria-live="polite"><?= $esc($errors['address'] ?? '') ?></div>
             </div>
@@ -154,14 +147,14 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                 <div class="form-group">
                     <label for="ev-start">Start Date &amp; Time</label>
                     <input
-                        type="datetime-local"
+                        type="text"
                         id="ev-start"
                         name="start_datetime"
                         class="form-control<?= $invalid('start_datetime') ?>"
                         value="<?= $esc($old['start_datetime'] ?? '') ?>"
+                        placeholder="YYYY-MM-DD HH:MM"
                         <?= $isEdit ? '' : 'data-future-required="1"' ?>
                         <?= $ariaInvalid('start_datetime') ?>
-                        required
                     >
                     <div class="field-error" aria-live="polite"><?= $esc($errors['start_datetime'] ?? '') ?></div>
                 </div>
@@ -169,13 +162,13 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                 <div class="form-group">
                     <label for="ev-end">End Date &amp; Time</label>
                     <input
-                        type="datetime-local"
+                        type="text"
                         id="ev-end"
                         name="end_datetime"
                         class="form-control<?= $invalid('end_datetime') ?>"
                         value="<?= $esc($old['end_datetime'] ?? '') ?>"
+                        placeholder="YYYY-MM-DD HH:MM"
                         <?= $ariaInvalid('end_datetime') ?>
-                        required
                     >
                     <div class="field-error" aria-live="polite"><?= $esc($errors['end_datetime'] ?? '') ?></div>
                 </div>
@@ -199,13 +192,13 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                 <div class="form-group<?= $isFreeChecked ? ' ev-hidden' : '' ?>" id="ev-price-group">
                     <label for="ev-price">Price (DT)</label>
                     <input
-                        type="number"
+                        type="text"
+                        inputmode="decimal"
                         id="ev-price"
                         name="price"
                         class="form-control<?= $invalid('price') ?>"
                         value="<?= $esc($old['price'] ?? '') ?>"
-                        step="0.50"
-                        min="0.50"
+                        placeholder="0.50"
                         <?= $ariaInvalid('price') ?>
                     >
                     <p class="form-hint">Payment is handled directly with you on site.</p>
@@ -215,14 +208,12 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                 <div class="form-group">
                     <label for="ev-capacity">Capacity (optional)</label>
                     <input
-                        type="number"
+                        type="text"
+                        inputmode="numeric"
                         id="ev-capacity"
                         name="capacity"
                         class="form-control<?= $invalid('capacity') ?>"
                         value="<?= $esc($old['capacity'] ?? '') ?>"
-                        min="1"
-                        max="1000000"
-                        step="1"
                         placeholder="Leave blank for unlimited"
                         <?= $ariaInvalid('capacity') ?>
                     >
@@ -239,7 +230,6 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                         name="contact_phone"
                         class="form-control<?= $invalid('contact_phone') ?>"
                         value="<?= $esc($old['contact_phone'] ?? '') ?>"
-                        maxlength="30"
                         placeholder="+216 ..."
                         <?= $ariaInvalid('contact_phone') ?>
                     >
@@ -282,9 +272,7 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                     name="description"
                     rows="5"
                     class="form-control<?= $invalid('description') ?>"
-                    minlength="30"
                     <?= $ariaInvalid('description') ?>
-                    required
                 ><?= $esc($old['description'] ?? '') ?></textarea>
                 <p class="form-hint">Minimum 30 characters. Include schedule, topics, or what participants should bring.</p>
                 <div class="field-error" aria-live="polite"><?= $esc($errors['description'] ?? '') ?></div>

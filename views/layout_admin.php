@@ -19,11 +19,14 @@ if (!isset($boBadges)) {
 }
 
 $boItems = [
-    ['icon' => 'home',   'label' => 'Overview',   'route' => 'admin',          'match' => ['admin'],          'exact' => true,  'badge' => 0],
-    ['icon' => 'cal',    'label' => 'Calendar',   'route' => 'admin_calendar', 'match' => ['admin_calendar'], 'exact' => false, 'badge' => (int) $boBadges['today']],
-    ['icon' => 'dollar', 'label' => 'Money',      'route' => 'admin_money',    'match' => ['admin_money'],    'exact' => false, 'badge' => (int) $boBadges['payments']],
-    ['icon' => 'users',  'label' => 'Users',      'route' => 'users',          'match' => ['users'],          'exact' => false, 'badge' => 0],
-    ['icon' => 'shield', 'label' => 'Moderation', 'route' => 'admin_events',   'match' => ['admin_event'],    'exact' => false, 'badge' => (int) $boBadges['moderation']],
+    ['icon' => 'home',   'label' => 'Overview',          'route' => 'admin',            'match' => ['admin'],            'exact' => true,  'badge' => 0],
+    ['icon' => 'cal',    'label' => 'Calendar',          'route' => 'admin_calendar',   'match' => ['admin_calendar'],   'exact' => false, 'badge' => (int) $boBadges['today']],
+    ['icon' => 'dollar', 'label' => 'Money',             'route' => 'admin_money',      'match' => ['admin_money'],      'exact' => false, 'badge' => (int) $boBadges['payments']],
+    ['icon' => 'users',  'label' => 'Users',             'route' => 'users',            'match' => ['users'],            'exact' => false, 'badge' => 0],
+    ['icon' => 'shield', 'label' => 'Event Moderation',  'route' => 'admin_events',     'match' => ['admin_events'],     'exact' => false, 'badge' => (int) $boBadges['moderation']],
+    ['icon' => 'check',  'label' => 'Word Moderation',   'route' => 'admin_moderation', 'match' => ['admin_moderation', 'moderation_'], 'exact' => false, 'badge' => 0],
+    ['icon' => 'bell',   'label' => 'Reports',           'route' => 'admin_reports',    'match' => ['admin_reports', 'report_'], 'exact' => false, 'badge' => 0],
+    ['icon' => 'leaf',   'label' => 'Categories',        'route' => 'categories',       'match' => ['categories'],       'exact' => false, 'badge' => 0],
     ['icon' => 'leaf',   'label' => 'Anti-gaspillage', 'route' => 'admin_dons', 'match' => ['admin_don'],   'exact' => false, 'badge' => 0],
 ];
 $boSearchRoute = 'users';
@@ -61,7 +64,7 @@ $styleVer   = is_file($stylePath) ? (string) filemtime($stylePath) : '1';
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%233E8E5A' d='M20 4C10 4 4 9 4 15c0 2 1 4 3 5 0-5 3-9 9-11-4 3-6 6-6.500 11C15 20 20 15 20 4z'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&amp;family=Inter+Tight:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Domine:wght@400;500;600;700&amp;family=Nunito+Sans:wght@300;400;600;700;800&amp;family=Instrument+Serif&amp;family=Inter+Tight:wght@400;500;600&amp;display=swap" rel="stylesheet">
 <link rel="stylesheet" href="<?= $esc(BASE_URL . '/assets/css/tokens.css?v=' . $tokensVer) ?>">
 <link rel="stylesheet" href="<?= $esc(BASE_URL . '/assets/css/style.css?v=' . $styleVer) ?>">
 </head>
@@ -101,6 +104,9 @@ $styleVer   = is_file($stylePath) ? (string) filemtime($stylePath) : '1';
           <?php if ($n['badge'] > 0): ?><span class="badge"><?= (int) $n['badge'] ?></span><?php endif; ?>
         </a>
       <?php endforeach; ?>
+      <a class="nav" href="index.php?action=feed">
+        <svg class="i"><use href="#front"/></svg><span class="lbl">Social Feed</span>
+      </a>
     </nav>
     <div class="plan">
       <div class="ring" style="--p:<?= (int) $boBadges['fill_pct'] ?>"></div>
@@ -114,14 +120,14 @@ $styleVer   = is_file($stylePath) ? (string) filemtime($stylePath) : '1';
       <form class="search" method="get" action="index.php" role="search" novalidate>
         <input type="hidden" name="action" value="<?= $esc($boSearchRoute) ?>">
         <svg class="i"><use href="#search"/></svg>
-        <input type="search" name="search" id="bo-q" placeholder="Search users…" autocomplete="off" aria-label="Search users">
+        <input type="text" name="search" id="bo-q" placeholder="Search users…" autocomplete="off" aria-label="Search users">
         <kbd>Ctrl K</kbd>
       </form>
       <div class="pill"><span class="live"></span><span id="clock"></span></div>
       <a class="icon-btn" href="index.php?action=home" title="Front Office" aria-label="Front Office">
         <svg class="i"><use href="#front"/></svg>
       </a>
-      <a class="icon-btn" href="index.php?action=<?= $esc($boItems[4]['route']) ?>" title="Moderation queue" aria-label="Moderation queue">
+      <a class="icon-btn" href="index.php?action=admin_events" title="Event Moderation queue" aria-label="Event Moderation queue">
         <svg class="i"><use href="#bell"/></svg><?php if ($boBadges['moderation'] > 0): ?><span class="dot-gold"></span><?php endif; ?>
       </a>
       <form method="post" action="<?= $esc(BASE_URL . '/index.php?action=logout') ?>" style="margin:0" novalidate>

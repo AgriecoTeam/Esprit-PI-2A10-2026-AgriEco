@@ -1,6 +1,7 @@
 <?php
 $errors = $errors ?? [];
 $old = $old ?? ['username' => '', 'email' => '', 'role' => 'client'];
+// Escape every dynamic output with htmlspecialchars() to prevent XSS.
 $esc = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 $roleOptions = [
     'client' => 'Client',
@@ -26,7 +27,7 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
             </div>
         <?php endif; ?>
 
-        <form method="post" action="<?= BASE_URL ?>/index.php?action=register" novalidate>
+        <form method="post" action="<?= BASE_URL ?>/index.php?action=register" novalidate data-validate-form="register">
             <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
 
             <div class="form-group">
@@ -37,32 +38,25 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                     name="username"
                     class="form-control<?= $invalid('username') ?>"
                     value="<?= $esc($old['username'] ?? '') ?>"
-                    minlength="3"
-                    maxlength="50"
-                    pattern="[A-Za-z0-9_.\-]+"
                     autocomplete="username"
                     <?= $ariaInvalid('username') ?>
-                    required
                     autofocus
                 >
                 <p class="form-hint">3 to 50 characters: letters, numbers, dots, hyphens and underscores.</p>
-                <div class="field-error" aria-live="polite"><?= $esc($errors['username'] ?? '') ?></div>
             </div>
 
             <div class="form-group">
                 <label for="email">Email address</label>
                 <input
-                    type="email"
+                    type="text"
+                    inputmode="email"
                     id="email"
                     name="email"
                     class="form-control<?= $invalid('email') ?>"
                     value="<?= $esc($old['email'] ?? '') ?>"
-                    maxlength="150"
                     autocomplete="email"
                     <?= $ariaInvalid('email') ?>
-                    required
                 >
-                <div class="field-error" aria-live="polite"><?= $esc($errors['email'] ?? '') ?></div>
             </div>
 
             <fieldset class="form-group" style="border:0;padding:0;margin:0 0 1.2rem;">
@@ -76,13 +70,11 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                                 name="role"
                                 value="<?= $esc($value) ?>"
                                 <?= $selectedRole === $value ? 'checked' : '' ?>
-                                required
                             >
                             <label for="role-<?= $esc($value) ?>"><?= $esc($label) ?></label>
                         </div>
                     <?php endforeach; ?>
                 </div>
-                <div class="field-error" aria-live="polite"><?= $esc($errors['role'] ?? '') ?></div>
             </fieldset>
 
             <div class="form-row">
@@ -93,12 +85,9 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                         id="password"
                         name="password"
                         class="form-control<?= $invalid('password') ?>"
-                        minlength="8"
                         autocomplete="new-password"
                         <?= $ariaInvalid('password') ?>
-                        required
                     >
-                    <div class="field-error" aria-live="polite"><?= $esc($errors['password'] ?? '') ?></div>
                 </div>
 
                 <div class="form-group">
@@ -108,12 +97,9 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                         id="password_confirm"
                         name="password_confirm"
                         class="form-control<?= $invalid('password_confirm') ?>"
-                        minlength="8"
                         autocomplete="new-password"
                         <?= $ariaInvalid('password_confirm') ?>
-                        required
                     >
-                    <div class="field-error" aria-live="polite"><?= $esc($errors['password_confirm'] ?? '') ?></div>
                 </div>
             </div>
             <p class="form-hint mb-2">At least 8 characters, with an uppercase letter, a lowercase letter and a digit.</p>

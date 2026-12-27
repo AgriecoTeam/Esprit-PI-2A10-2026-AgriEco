@@ -14,6 +14,9 @@ $dockRoleLabels = [
     'admin'       => 'Administrator',
 ];
 $dockRoleLabel = $dockRoleLabels[$dockRole] ?? 'Member';
+
+$dockProductActions = ['products', 'produit_list', 'product_show', 'produit_voir', 'product_create', 'produit_add', 'product_edit', 'produit_edit'];
+$dockCategoryActions = ['categories', 'catalogue'];
 ?>
 <aside class="ae-dock" id="ae-dock" data-events-url="<?= BASE_URL ?>/index.php?action=events" aria-label="AgriEco navigation dock">
   <div class="ae-dock-shell">
@@ -50,6 +53,18 @@ $dockRoleLabel = $dockRoleLabels[$dockRole] ?? 'Member';
            href="<?= BASE_URL ?>/index.php?action=home" data-label="Home">
           <span class="ae-dock-ic"><svg viewBox="0 0 24 24"><path d="M3 10l9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></span>
           <span class="ae-dock-lbl ae-fade">Home</span>
+        </a>
+
+        <a class="ae-dock-item<?= in_array($dockAction, $dockProductActions, true) ? ' is-active' : '' ?>"
+           href="<?= BASE_URL ?>/index.php?action=products" data-label="Products">
+          <span class="ae-dock-ic"><svg viewBox="0 0 24 24"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg></span>
+          <span class="ae-dock-lbl ae-fade">Products</span>
+        </a>
+
+        <a class="ae-dock-item<?= in_array($dockAction, $dockCategoryActions, true) ? ' is-active' : '' ?>"
+           href="<?= BASE_URL ?>/index.php?action=categories" data-label="Categories">
+          <span class="ae-dock-ic"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span>
+          <span class="ae-dock-lbl ae-fade">Categories</span>
         </a>
 
         <a class="ae-dock-item<?= in_array($dockAction, ['events', 'events_show'], true) ? ' is-active' : '' ?>"
@@ -150,7 +165,7 @@ $dockRoleLabel = $dockRoleLabels[$dockRole] ?? 'Member';
 
     <!-- Connected right-edge quick rail (visible when expanded) -->
     <div class="ae-dock-rail" aria-label="Context actions">
-      <a class="ae-rail-btn is-primary" href="<?= BASE_URL ?>/index.php?action=<?= $dockRole === 'agriculteur' ? 'events_create' : 'events' ?>" title="Create / Browse">
+      <a class="ae-rail-btn is-primary" href="<?= BASE_URL ?>/index.php?action=<?= $dockRole === 'agriculteur' ? 'product_create' : 'products' ?>" title="Add Product / Browse">
         <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
       </a>
       <button type="button" class="ae-rail-btn" id="ae-rail-refresh" title="Refresh feed">
