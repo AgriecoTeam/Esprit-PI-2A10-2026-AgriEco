@@ -3185,3 +3185,170 @@ body.front-office .chat-bubble-row.mine .chat-bubble-text {
     color: #FFFFFF !important;
 }
 
+
+/* ===== HIGH-CONTRAST FIX: ALL SIDEBARS & CONTROLE DE SAISIE (VALIDATION ERRORS / ALERTS) ===== */
+
+/* --- 1. Controle de saisie: Field Errors & Invalid Inputs (Front Office dark glass) --- */
+body.front-office .field-error,
+body.front-office .js-field-error {
+    display: inline-block;
+    margin-top: 0.4rem;
+    padding: 0.25rem 0.6rem;
+    border-radius: 8px;
+    border-left: 3px solid #FF5C72;
+    background: rgba(255, 92, 114, 0.16);
+    color: #FFB3BE !important;
+    font-size: 0.88rem !important;
+    font-weight: 700 !important;
+    line-height: 1.35;
+}
+body.front-office .field-error:empty,
+body.front-office .js-field-error:empty {
+    display: none;
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+body.front-office .form-control.is-invalid {
+    border-color: #FF5C72 !important;
+    box-shadow: 0 0 0 3px rgba(255, 92, 114, 0.25) !important;
+}
+body.front-office .form-hint {
+    color: #C7D9CE !important;
+}
+
+/* --- 2. Alerts (Fix white-on-light bug caused by body.front-office .alert override) --- */
+body.front-office .alert-success {
+    background: #E4F5EA !important;
+    border-color: #2F7046 !important;
+    color: #0F2E1A !important;
+}
+body.front-office .alert-error {
+    background: #FDE7E9 !important;
+    border-color: #C92A3E !important;
+    color: #6B111E !important;
+}
+body.front-office .alert-warning {
+    background: #FFF4DB !important;
+    border-color: #C48A25 !important;
+    color: #4D3404 !important;
+}
+body.front-office .alert-info {
+    background: #E4F0F5 !important;
+    border-color: #3A6B7C !important;
+    color: #132D36 !important;
+}
+body.front-office .agri-toast {
+    background: #1F3A2B !important;
+    color: #FFFFFF !important;
+    border: 1px solid #95D5B2 !important;
+}
+
+/* --- 3. Back-Office Sidebar (.bo .side) & Validation Errors --- */
+.bo .side-in {
+    background: #0C2217 !important;
+    color: #FFFFFF !important;
+    border-color: rgba(149, 213, 178, 0.35) !important;
+}
+.bo .brand b,
+.bo .plan b {
+    color: #FFFFFF !important;
+}
+.bo .brand small,
+.bo .plan small,
+.bo .crumb {
+    color: #D0E3D7 !important;
+}
+.bo .crumb b {
+    color: #FFFFFF !important;
+}
+.bo .sb-search {
+    color: #E2EFE7 !important;
+    background: rgba(255, 255, 255, 0.08) !important;
+    border-color: rgba(149, 213, 178, 0.32) !important;
+}
+.bo .nav {
+    color: #F2F9F4 !important;
+    background: rgba(255, 255, 255, 0.07) !important;
+    border-color: rgba(255, 255, 255, 0.16) !important;
+}
+.bo .nav:hover {
+    color: #FFFFFF !important;
+    background: rgba(149, 213, 178, 0.22) !important;
+    border-color: #95D5B2 !important;
+}
+.bo .nav.on {
+    background: #FFFFFF !important;
+    color: #06210F !important;
+    border-color: #FFFFFF !important;
+    font-weight: 700 !important;
+}
+.bo .view .field-error,
+.bo .view .js-field-error {
+    color: #FFB3BE !important;
+    font-weight: 700 !important;
+}
+.bo .view .form-hint {
+    color: #D0E3D7 !important;
+}
+.bo .view .form-control.is-invalid {
+    border-color: #FF5C72 !important;
+    box-shadow: 0 0 0 3px rgba(255, 92, 114, 0.25) !important;
+}
+
+/* --- 4. Front-Office Social Sidebar (.social-sidebar) --- */
+body.front-office .social-sidebar .card,
+body.front-office .social-sidebar h2,
+body.front-office .social-sidebar h3,
+body.front-office .social-sidebar strong,
+body.front-office .social-sidebar p,
+body.front-office .discover-item,
+body.front-office .discover-user {
+    color: #F2F8F4 !important;
+}
+body.front-office .social-sidebar .text-muted {
+    color: #C7D9CE !important;
+}
+body.front-office .sidebar-quick-links a {
+    background: #F6F4EC !important;
+    color: #000000 !important;
+    border: 1px solid #C8C2AE !important;
+    font-weight: 700 !important;
+}
+body.front-office .sidebar-quick-links a:hover {
+    background: #E5E0CD !important;
+    color: #000000 !important;
+}
+
+/* --- 5. Chat Sidebar (.chat-sidebar) --- */
+body.front-office .chat-sidebar,
+body.front-office .chat-sidebar a,
+body.front-office .chat-sidebar strong,
+body.front-office .chat-sidebar span {
+    color: #000000 !important;
+}
+body.front-office .chat-sidebar .text-muted,
+body.front-office .chat-conv-preview {
+    color: #2E3B33 !important;
+}
+body.front-office .chat-unread-badge {
+    background: #1F3A2B !important;
+    color: #FFFFFF !important;
+}
+
+/* --- 6. Legacy Admin Sidebar (.admin-sidebar) --- */
+.admin-sidebar,
+.admin-sidebar .admin-link,
+.admin-sidebar .admin-user,
+.admin-sidebar .admin-brand {
+    color: #FFFFFF !important;
+}
+
+/* --- 7. Bottom / Floating Dock Sidebar (.ae-dock) --- */
+body.front-office .ae-dock .ae-dock-item {
+    color: #F2F9F4 !important;
+}
+body.front-office .ae-dock .ae-dock-item.is-active {
+    color: #06210F !important;
+    background: #95D5B2 !important;
+}
