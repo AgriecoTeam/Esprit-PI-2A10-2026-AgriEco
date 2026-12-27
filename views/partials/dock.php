@@ -94,6 +94,25 @@ $dockCategoryActions = ['categories', 'catalogue'];
             </a>
           <?php endif; ?>
 
+          <?php if ($dockRole === 'agriculteur'): ?>
+            <a class="ae-dock-item<?= $dockAction === 'don_suivi' ? ' is-active' : '' ?>"
+               href="<?= BASE_URL ?>/index.php?action=don_suivi" data-label="Mes dons">
+              <span class="ae-dock-ic"><svg viewBox="0 0 24 24"><path d="M5 19c0-8 5-14 15-14 0 10-6 15-14 15"/><path d="M5 19c3-5 6-8 11-11"/></svg></span>
+              <span class="ae-dock-lbl ae-fade">Mes dons</span>
+            </a>
+          <?php elseif ($dockRole === 'association'): ?>
+            <a class="ae-dock-item<?= $dockAction === 'don_list' ? ' is-active' : '' ?>"
+               href="<?= BASE_URL ?>/index.php?action=don_list" data-label="Dons disponibles">
+              <span class="ae-dock-ic"><svg viewBox="0 0 24 24"><path d="M5 19c0-8 5-14 15-14 0 10-6 15-14 15"/><path d="M5 19c3-5 6-8 11-11"/></svg></span>
+              <span class="ae-dock-lbl ae-fade">Dons disponibles</span>
+            </a>
+            <a class="ae-dock-item<?= $dockAction === 'don_mes_demandes' ? ' is-active' : '' ?>"
+               href="<?= BASE_URL ?>/index.php?action=don_mes_demandes" data-label="Mes demandes">
+              <span class="ae-dock-ic"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg></span>
+              <span class="ae-dock-lbl ae-fade">Mes demandes</span>
+            </a>
+          <?php endif; ?>
+
           <a class="ae-dock-item<?= $dockAction === 'dashboard' ? ' is-active' : '' ?>"
              href="<?= BASE_URL ?>/index.php?action=dashboard" data-label="Dashboard">
             <span class="ae-dock-ic"><svg viewBox="0 0 24 24"><path d="m3 17 6-6 4 4 8-8"/></svg></span>
