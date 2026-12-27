@@ -79,20 +79,24 @@ $isAdmin = $isLoggedIn && $authController->hasRole('admin');
                 $hasInvite = !empty($g['has_pending_invite']);
                 ?>
                 <article class="card group-card">
-                    <?php if (!empty($g['cover_image'])): ?>
-                        <img class="group-card-cover" src="<?= $esc(BASE_URL . '/' . ltrim((string) $g['cover_image'], '/')) ?>" alt="<?= $esc($g['name']) ?>">
-                    <?php endif; ?>
-                    <div class="flex flex-between mb-1">
-                        <span class="badge"><?= $esc($g['category']) ?></span>
-                        <span class="badge <?= $g['privacy'] === 'private' ? 'badge-readonly' : 'badge-write' ?>"><?= $esc(ucfirst($g['privacy'])) ?></span>
+                    <div class="group-card-cover">
+                        <?php if (!empty($g['cover_image'])): ?>
+                            <img src="<?= $esc(BASE_URL . '/' . ltrim((string) $g['cover_image'], '/')) ?>" alt="<?= $esc($g['name']) ?>" loading="lazy">
+                        <?php endif; ?>
                     </div>
-                    <h3 class="mb-1"><a href="<?= BASE_URL ?>/index.php?action=group&amp;id=<?= $gid ?>"><?= $esc($g['name']) ?></a></h3>
-                    <p class="text-muted mb-2" style="font-size:0.9rem;"><?= $esc(mb_strimwidth((string) $g['description'], 0, 120, '...')) ?></p>
-                    <div class="flex flex-between" style="align-items:center;margin-top:auto;">
-                        <span class="text-muted" style="font-size:0.85rem;">👥 <?= (int) $g['member_count'] ?> members</span>
-                        <a class="btn btn-sm <?= $isMember ? 'btn-secondary' : 'btn-primary' ?>" href="<?= BASE_URL ?>/index.php?action=group&amp;id=<?= $gid ?>">
-                            <?= $isMember ? 'Open Group' : ($hasInvite ? 'Invited' : 'View Group') ?>
-                        </a>
+                    <div class="group-card-body">
+                        <div class="flex flex-between mb-1">
+                            <span class="badge"><?= $esc($g['category']) ?></span>
+                            <span class="badge <?= $g['privacy'] === 'private' ? 'badge-readonly' : 'badge-write' ?>"><?= $esc(ucfirst($g['privacy'])) ?></span>
+                        </div>
+                        <h3 class="mb-1"><a href="<?= BASE_URL ?>/index.php?action=group&amp;id=<?= $gid ?>"><?= $esc($g['name']) ?></a></h3>
+                        <p class="text-muted mb-2" style="font-size:0.9rem;"><?= $esc(mb_strimwidth((string) $g['description'], 0, 120, '...')) ?></p>
+                        <div class="flex flex-between" style="align-items:center;margin-top:auto;">
+                            <span class="text-muted" style="font-size:0.85rem;">👥 <?= (int) $g['member_count'] ?> members</span>
+                            <a class="btn btn-sm <?= $isMember ? 'btn-secondary' : 'btn-primary' ?>" href="<?= BASE_URL ?>/index.php?action=group&amp;id=<?= $gid ?>">
+                                <?= $isMember ? 'Open Group' : ($hasInvite ? 'Invited' : 'View Group') ?>
+                            </a>
+                        </div>
                     </div>
                 </article>
             <?php endforeach; ?>

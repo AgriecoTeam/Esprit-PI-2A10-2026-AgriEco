@@ -7,14 +7,15 @@ $history = $history ?? [];
 $recentPosts = $recentPosts ?? [];
 $recentComments = $recentComments ?? [];
 ?>
-<div class="flex flex-between mb-3">
+<div class="page-header">
     <div>
-        <h1 class="mb-0">Content Moderation</h1>
-        <p class="text-muted mb-0">Review suspicious words, manage word lists, and mask or remove inappropriate content.</p>
+        <h1>Content Moderation</h1>
+        <p class="text-muted">Review suspicious words, manage word lists, and mask or remove inappropriate content.</p>
     </div>
+    <a class="btn btn-outline btn-sm" href="<?= BASE_URL ?>/index.php?action=feed">View Social Feed</a>
 </div>
 
-<section class="grid grid-4 mb-3">
+<section class="grid grid-4 mb-3 ae-stagger">
     <article class="card stat-card">
         <span class="stat-label">Pending Review</span>
         <span class="stat-value"><?= count($pending) ?></span>
@@ -99,15 +100,18 @@ $recentComments = $recentComments ?? [];
         <div class="card-header">
             <h2 class="card-title">Prohibited Words (Auto-Masked)</h2>
         </div>
-        <form method="post" action="<?= BASE_URL ?>/index.php?action=moderation_add_word" class="flex gap-sm mb-2">
+        <form method="post" action="<?= BASE_URL ?>/index.php?action=moderation_add_word" class="form-group mb-2" novalidate>
             <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
             <input type="hidden" name="list_type" value="prohibited">
-            <input type="text" name="word" class="form-control form-control-sm" placeholder="Add prohibited word..." required>
-            <button type="submit" class="btn btn-primary btn-sm">Add</button>
+            <div class="flex gap-sm">
+                <input type="text" name="word" class="form-control form-control-sm" placeholder="Add prohibited word..." data-required="1" data-minlen="2" data-maxlen="60" data-label="Prohibited word">
+                <button type="submit" class="btn btn-primary btn-sm">Add</button>
+            </div>
+            <div class="field-error" aria-live="polite"></div>
         </form>
         <div class="word-pill-list">
             <?php foreach ($prohibitedWords as $pw): ?>
-                <form method="post" action="<?= BASE_URL ?>/index.php?action=moderation_remove_word" class="word-pill">
+                <form method="post" action="<?= BASE_URL ?>/index.php?action=moderation_remove_word" class="word-pill" novalidate>
                     <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
                     <input type="hidden" name="list_type" value="prohibited">
                     <input type="hidden" name="word_id" value="<?= $esc($pw['id']) ?>">
@@ -122,18 +126,21 @@ $recentComments = $recentComments ?? [];
         <div class="card-header">
             <h2 class="card-title">Approved Words (Trusted)</h2>
         </div>
-        <form method="post" action="<?= BASE_URL ?>/index.php?action=moderation_add_word" class="flex gap-sm mb-2">
+        <form method="post" action="<?= BASE_URL ?>/index.php?action=moderation_add_word" class="form-group mb-2" novalidate>
             <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
             <input type="hidden" name="list_type" value="approved">
-            <input type="text" name="word" class="form-control form-control-sm" placeholder="Add approved word..." required>
-            <button type="submit" class="btn btn-primary btn-sm">Add</button>
+            <div class="flex gap-sm">
+                <input type="text" name="word" class="form-control form-control-sm" placeholder="Add approved word..." data-required="1" data-minlen="2" data-maxlen="60" data-label="Approved word">
+                <button type="submit" class="btn btn-primary btn-sm">Add</button>
+            </div>
+            <div class="field-error" aria-live="polite"></div>
         </form>
         <?php if (empty($approvedWords)): ?>
             <p class="text-muted mb-0">No approved words yet.</p>
         <?php else: ?>
             <div class="word-pill-list">
                 <?php foreach ($approvedWords as $aw): ?>
-                    <form method="post" action="<?= BASE_URL ?>/index.php?action=moderation_remove_word" class="word-pill word-pill-approved">
+                    <form method="post" action="<?= BASE_URL ?>/index.php?action=moderation_remove_word" class="word-pill word-pill-approved" novalidate>
                         <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
                         <input type="hidden" name="list_type" value="approved">
                         <input type="hidden" name="word_id" value="<?= $esc($aw['id']) ?>">

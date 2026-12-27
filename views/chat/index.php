@@ -11,9 +11,9 @@ $canWrite = $authController->canWrite();
         <aside class="chat-sidebar">
             <div class="chat-sidebar-head">
                 <h2 class="mb-1" style="font-size:1.25rem;">Messages</h2>
-                <form method="get" action="<?= BASE_URL ?>/index.php" class="flex gap-sm">
+                <form method="get" action="<?= BASE_URL ?>/index.php" class="flex gap-sm" novalidate>
                     <input type="hidden" name="action" value="chat">
-                    <select name="user_id" class="form-control form-control-sm" required>
+                    <select name="user_id" class="form-control form-control-sm" data-required="1" data-label="Recipient">
                         <option value="">Start a new chat...</option>
                         <?php foreach ($recipients as $rec): ?>
                             <?php $rName = ($rec['full_name'] ?? '') !== '' ? $rec['full_name'] : $rec['username']; ?>
@@ -119,10 +119,10 @@ $canWrite = $authController->canWrite();
                 </div>
 
                 <?php if ($canWrite): ?>
-                    <form method="post" action="<?= BASE_URL ?>/index.php?action=chat_send" class="chat-input-form" id="chat-send-form" data-conversation-id="<?= $convId ?>">
+                    <form method="post" action="<?= BASE_URL ?>/index.php?action=chat_send" class="chat-input-form" id="chat-send-form" data-conversation-id="<?= $convId ?>" novalidate>
                         <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
                         <input type="hidden" name="conversation_id" value="<?= $convId ?>">
-                        <input type="text" name="content" id="chat-message-input" class="form-control" placeholder="Type a message..." maxlength="2000" autocomplete="off" required>
+                        <input type="text" name="content" id="chat-message-input" class="form-control" placeholder="Type a message..." data-required="1" data-maxlen="2000" data-label="Message" autocomplete="off">
                         <button type="submit" class="btn btn-primary">Send</button>
                     </form>
                 <?php else: ?>

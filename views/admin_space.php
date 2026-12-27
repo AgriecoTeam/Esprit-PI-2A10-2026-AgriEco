@@ -8,10 +8,14 @@ $errors = $errors ?? [];
 $statusMessage = $statusMessage ?? '';
 $currentAdminId = (int) ($_SESSION['user_id'] ?? 0);
 ?>
-<div class="flex flex-between mb-3">
+<div class="page-header">
     <div>
-        <h1 class="mb-0">User Management</h1>
-        <p class="text-muted mb-0">Review accounts and adjust roles and write access.</p>
+        <h1>Back Office Overview</h1>
+        <p class="text-muted">Review platform accounts and adjust roles and write access.</p>
+    </div>
+    <div class="flex">
+        <a class="btn btn-outline btn-sm" href="<?= BASE_URL ?>/index.php?action=admin_events">Moderate Events</a>
+        <a class="btn btn-primary btn-sm" href="<?= BASE_URL ?>/index.php?action=users">Open Users CRUD</a>
     </div>
 </div>
 
@@ -29,20 +33,24 @@ $currentAdminId = (int) ($_SESSION['user_id'] ?? 0);
     </div>
 <?php endif; ?>
 
-<section class="card mb-3" aria-label="Total accounts">
-    <div class="stat-card">
-        <span class="stat-label">Total accounts</span>
+<section class="grid grid-4 mb-3 ae-stagger" aria-label="Account statistics">
+    <article class="card stat-card">
+        <span class="stat-label">Total Accounts</span>
         <span class="stat-value"><?= $esc($totalUsers) ?></span>
-    </div>
-</section>
-
-<section class="grid grid-4 mb-3" aria-label="Accounts by role">
-    <?php foreach ($roles as $role): ?>
+    </article>
+    <?php foreach (array_slice($roles, 0, 3) as $role): ?>
         <article class="card stat-card">
-            <span class="stat-label"><span class="badge badge-role-<?= $esc($role) ?>"><?= $esc($role) ?></span></span>
+            <span class="stat-label"><?= $esc(ucfirst($role)) ?></span>
             <span class="stat-value"><?= $esc($roleCounts[$role] ?? 0) ?></span>
         </article>
     <?php endforeach; ?>
+</section>
+
+<section class="grid grid-4 mb-3" aria-label="Admin accounts summary">
+    <article class="card stat-card">
+        <span class="stat-label">Administrators</span>
+        <span class="stat-value"><?= $esc($roleCounts['admin'] ?? 0) ?></span>
+    </article>
 </section>
 
 <section aria-label="All users">
@@ -54,7 +62,7 @@ $currentAdminId = (int) ($_SESSION['user_id'] ?? 0);
                     <th scope="col">Username</th>
                     <th scope="col">Email</th>
                     <th scope="col">Role</th>
-                    <th scope="col">Access</th>
+                    <th scope="col">Status</th>
                     <th scope="col">Created</th>
                     <th scope="col">Update access</th>
                 </tr>
@@ -75,37 +83,37 @@ $currentAdminId = (int) ($_SESSION['user_id'] ?? 0);
                         $rowCreated = $rowTimestamp !== false ? date('d M Y', $rowTimestamp) : (string) $rowCreatedRaw;
                         ?>
                         <tr>
-                            <td><?= $esc($rowId) ?></td>
+                            <td class="ae-cell-nowrap"><?= $esc($rowId) ?></td>
                             <td>
-                                <?= $esc($listedUser->getUsername()) ?>
+                                <strong><?= $esc($listedUser->getUsername()) ?></strong>
                                 <?php if ($rowId === $currentAdminId): ?>
                                     <span class="text-muted">(you)</span>
                                 <?php endif; ?>
                             </td>
                             <td><?= $esc($listedUser->getEmail()) ?></td>
                             <td><span class="badge badge-role-<?= $esc($rowRole) ?>"><?= $esc($rowRole) ?></span></td>
-                            <td>
+                            <td class="ae-cell-nowrap">
                                 <?php if ($rowCanWrite): ?>
                                     <span class="badge badge-write">Read &amp; Write</span>
                                 <?php else: ?>
                                     <span class="badge badge-readonly">Read only</span>
                                 <?php endif; ?>
                             </td>
-                            <td><?= $esc($rowCreated) ?></td>
+                            <td class="ae-cell-nowrap"><?= $esc($rowCreated) ?></td>
                             <td>
-                                <form class="inline-form" method="post" action="<?= BASE_URL ?>/index.php?action=update_access">
+                                <form class="ae-actions-row" method="post" action="<?= BASE_URL ?>/index.php?action=update_access" novalidate>
                                     <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
                                     <input type="hidden" name="user_id" value="<?= $esc($rowId) ?>">
 
                                     <label class="visually-hidden" for="role-<?= $esc($rowId) ?>">Role for <?= $esc($listedUser->getUsername()) ?></label>
-                                    <select class="form-control form-control-sm" id="role-<?= $esc($rowId) ?>" name="role">
+                                    <select class="form-control form-control-sm" id="role-<?= $esc($rowId) ?>" name="role" style="width:auto;">
                                         <?php foreach ($roles as $roleOption): ?>
                                             <option value="<?= $esc($roleOption) ?>"<?= $rowRole === $roleOption ? ' selected' : '' ?>><?= $esc($roleOption) ?></option>
                                         <?php endforeach; ?>
                                     </select>
 
                                     <label class="visually-hidden" for="can-write-<?= $esc($rowId) ?>">Write access for <?= $esc($listedUser->getUsername()) ?></label>
-                                    <select class="form-control form-control-sm" id="can-write-<?= $esc($rowId) ?>" name="can_write">
+                                    <select class="form-control form-control-sm" id="can-write-<?= $esc($rowId) ?>" name="can_write" style="width:auto;">
                                         <option value="1"<?= $rowCanWrite ? ' selected' : '' ?>>Read / Write</option>
                                         <option value="0"<?= !$rowCanWrite ? ' selected' : '' ?>>Read Only</option>
                                     </select>

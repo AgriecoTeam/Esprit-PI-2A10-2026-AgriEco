@@ -314,6 +314,8 @@ class AuthController
 
         if ($email === '') {
             $errors['email'] = 'Email is required.';
+        } elseif (strlen($email) > 150 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $errors['email'] = 'Email address is invalid.';
         }
 
         if ($password === '') {

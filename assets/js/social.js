@@ -156,13 +156,59 @@
         });
     });
 
+    // Comment "..." options dropdown menu
+    function closeAllCommentMenus(exceptMenu) {
+        document.querySelectorAll('.comment-more-menu').forEach(function (menu) {
+            if (menu !== exceptMenu) {
+                menu.classList.add('hidden');
+            }
+        });
+        document.querySelectorAll('.js-comment-menu-toggle').forEach(function (btn) {
+            var targetId = btn.getAttribute('aria-controls');
+            var menu = targetId ? document.getElementById(targetId) : null;
+            if (menu !== exceptMenu) {
+                btn.setAttribute('aria-expanded', 'false');
+            }
+        });
+    }
+
+    document.addEventListener('click', function (e) {
+        var toggleBtn = e.target.closest('.js-comment-menu-toggle');
+        if (toggleBtn) {
+            e.preventDefault();
+            e.stopPropagation();
+            var menuId = toggleBtn.getAttribute('aria-controls');
+            var menu = menuId ? document.getElementById(menuId) : null;
+            if (!menu) return;
+            var willOpen = menu.classList.contains('hidden');
+            closeAllCommentMenus(menu);
+            menu.classList.toggle('hidden', !willOpen);
+            toggleBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+            return;
+        }
+        if (!e.target.closest('.comment-menu-wrap')) {
+            closeAllCommentMenus(null);
+        }
+    });
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+            closeAllCommentMenus(null);
+        }
+    });
+
     document.querySelectorAll('.js-edit-comment-btn').forEach(function (btn) {
         btn.addEventListener('click', function () {
             const cid = btn.getAttribute('data-comment-id');
+            closeAllCommentMenus(null);
             const txt = document.getElementById('comment-text-' + cid);
             const frm = document.getElementById('comment-edit-form-' + cid);
             if (txt) txt.classList.add('hidden');
-            if (frm) frm.classList.remove('hidden');
+            if (frm) {
+                frm.classList.remove('hidden');
+                const inp = frm.querySelector('input[name="content"]');
+                if (inp) inp.focus();
+            }
         });
     });
     document.querySelectorAll('.js-cancel-edit-comment').forEach(function (btn) {
@@ -188,6 +234,17 @@
             e.preventDefault();
             const postId = form.getAttribute('data-post-id');
             const input = document.getElementById('comment-input-' + postId);
+            const val = input ? input.value.trim() : '';
+            if (val === '') {
+                showToast('Comment cannot be empty.');
+                if (input) input.focus();
+                return;
+            }
+            if (val.length > 2000) {
+                showToast('Comment must be at most 2000 characters.');
+                if (input) input.focus();
+                return;
+            }
             const fd = new FormData(form);
             fetch(form.action, {
                 method: 'POST',
@@ -201,7 +258,7 @@
                     return;
                 }
                 if (!data.success) {
-                    showToast('Could not post comment.');
+                    showToast(data.error || 'Could not post comment.');
                     return;
                 }
                 if (input) input.value = '';
@@ -275,7 +332,7 @@
                     return;
                 }
                 if (!data.success) {
-                    showToast('Could not share post.');
+                    showToast(data.error || 'Could not share post.');
                     return;
                 }
                 const countEl = document.querySelector('.js-share-count[data-post-id="' + postId + '"]');
@@ -310,6 +367,116 @@
         });
     });
 
+    // Facebook-style Post Lightbox Modal
+    const lightboxModal = document.getElementById('post-lightbox-modal');
+    const lightboxContent = document.getElementById('post-lightbox-content');
+    const lightboxTitle = document.getElementById('post-lightbox-title');
+    const lightboxOpenLink = document.getElementById('post-lightbox-open-page');
+
+    function closePostLightbox() {
+        if (!lightboxModal) return;
+        lightboxModal.classList.add('hidden');
+        document.body.classList.remove('modal-open');
+        if (lightboxContent) lightboxContent.innerHTML = '';
+    }
+
+    function openPostLightbox(card, postUrl) {
+        if (!lightboxModal || !lightboxContent || !card) return;
+        const header = card.querySelector('.post-header');
+        const body = card.querySelector('.post-body');
+        const media = card.querySelector('.post-media');
+        const stats = card.querySelector('.post-stats');
+        const comments = card.querySelector('.comments-list');
+
+        const authorNameEl = card.querySelector('.post-author-name strong');
+        if (lightboxTitle) {
+            lightboxTitle.textContent = authorNameEl
+                ? (authorNameEl.textContent.trim() + "'s Post")
+                : 'Post';
+        }
+        if (lightboxOpenLink && postUrl) {
+            lightboxOpenLink.setAttribute('href', postUrl);
+        }
+
+        lightboxContent.innerHTML = '';
+        if (header) {
+            const headerClone = header.cloneNode(true);
+            // Remove delete button inside lightbox clone so deletion stays bound cleanly to the feed card
+            headerClone.querySelectorAll('form').forEach(function (f) { f.remove(); });
+            lightboxContent.appendChild(headerClone);
+        }
+        if (body) {
+            const bodyClone = body.cloneNode(true);
+            bodyClone.classList.remove('js-open-post-modal');
+            bodyClone.removeAttribute('role');
+            bodyClone.removeAttribute('tabindex');
+            lightboxContent.appendChild(bodyClone);
+        }
+        if (media) {
+            const mediaClone = media.cloneNode(true);
+            mediaClone.classList.remove('js-open-post-modal');
+            mediaClone.classList.add('post-lightbox-media');
+            mediaClone.removeAttribute('role');
+            mediaClone.removeAttribute('tabindex');
+            lightboxContent.appendChild(mediaClone);
+        }
+        if (stats) {
+            const statsClone = stats.cloneNode(true);
+            statsClone.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+            lightboxContent.appendChild(statsClone);
+        }
+        if (comments && comments.children.length > 0) {
+            const cWrap = document.createElement('div');
+            cWrap.className = 'post-lightbox-comments';
+            const cClone = comments.cloneNode(true);
+            cClone.querySelectorAll('.comment-menu-wrap, .comment-edit-form').forEach(function (el) { el.remove(); });
+            cWrap.appendChild(cClone);
+            lightboxContent.appendChild(cWrap);
+        }
+
+        lightboxModal.classList.remove('hidden');
+        document.body.classList.add('modal-open');
+    }
+
+    document.querySelectorAll('.js-open-post-modal').forEach(function (el) {
+        el.addEventListener('click', function (e) {
+            if (e.target.closest('a, button, form, input, textarea, select')) {
+                return;
+            }
+            const card = el.closest('.post-card');
+            const postUrl = el.getAttribute('data-post-url') || '';
+            if (card) {
+                openPostLightbox(card, postUrl);
+            }
+        });
+        el.addEventListener('keydown', function (e) {
+            if ((e.key === 'Enter' || e.key === ' ') && e.target === el) {
+                e.preventDefault();
+                const card = el.closest('.post-card');
+                const postUrl = el.getAttribute('data-post-url') || '';
+                if (card) {
+                    openPostLightbox(card, postUrl);
+                }
+            }
+        });
+    });
+
+    if (lightboxModal) {
+        document.querySelectorAll('.js-close-post-lightbox').forEach(function (btn) {
+            btn.addEventListener('click', closePostLightbox);
+        });
+        lightboxModal.addEventListener('click', function (e) {
+            if (e.target === lightboxModal) {
+                closePostLightbox();
+            }
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && !lightboxModal.classList.contains('hidden')) {
+                closePostLightbox();
+            }
+        });
+    }
+
     // Dedicated Chat Page polling
     const chatMessages = document.getElementById('chat-messages');
     const chatForm = document.getElementById('chat-send-form');
@@ -342,6 +509,17 @@
         if (chatForm && chatInput) {
             chatForm.addEventListener('submit', function (e) {
                 e.preventDefault();
+                const val = chatInput.value.trim();
+                if (val === '') {
+                    showToast('Please enter a message before sending.');
+                    chatInput.focus();
+                    return;
+                }
+                if (val.length > 2000) {
+                    showToast('Message must be at most 2000 characters.');
+                    chatInput.focus();
+                    return;
+                }
                 const fd = new FormData(chatForm);
                 fetch(chatForm.action, {
                     method: 'POST',
@@ -350,7 +528,10 @@
                 })
                 .then(function (r) { return r.json(); })
                 .then(function (data) {
-                    if (!data.success) return;
+                    if (!data.success) {
+                        showToast(data.error || 'Could not send message.');
+                        return;
+                    }
                     chatInput.value = '';
                     fetch('index.php?action=chat_poll&conversation_id=' + encodeURIComponent(convId))
                         .then(function (r) { return r.json(); })
@@ -536,10 +717,23 @@
             sendForm.addEventListener('submit', function (e) {
                 e.preventDefault();
                 if (!activeConvId) return;
+                const val = msgInput.value.trim();
+                const errEl = document.getElementById('messenger-input-error');
+                if (val === '') {
+                    if (errEl) errEl.textContent = 'Please type a message.';
+                    msgInput.focus();
+                    return;
+                }
+                if (val.length > 2000) {
+                    if (errEl) errEl.textContent = 'Message must be at most 2000 characters.';
+                    msgInput.focus();
+                    return;
+                }
+                if (errEl) errEl.textContent = '';
                 const fd = new FormData();
                 fd.append('csrf_token', csrf);
                 fd.append('conversation_id', String(activeConvId));
-                fd.append('content', msgInput.value);
+                fd.append('content', val);
                 fetch('index.php?action=chat_send', {
                     method: 'POST',
                     headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
@@ -550,6 +744,8 @@
                     if (data.success) {
                         msgInput.value = '';
                         pollThread();
+                    } else if (errEl) {
+                        errEl.textContent = data.error || 'Could not send message.';
                     }
                 });
             });

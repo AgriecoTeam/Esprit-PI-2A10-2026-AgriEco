@@ -12,16 +12,32 @@ if (!isset($extraScripts)) {
 require __DIR__ . '/partials/head.php';
 require __DIR__ . '/partials/navbar.php';
 ?>
-<main class="site-main" id="main-content">
-    <?php if (!empty($flash['message'])): ?>
-        <div class="container">
-            <div class="alert alert-<?= $esc($flash['type'] ?? 'info') ?>" role="alert">
-                <?= $esc($flash['message']) ?>
-            </div>
+<?php if (!empty($flash['message'])): ?>
+    <div class="ae-toast-container" aria-live="polite" aria-atomic="true">
+        <div class="ae-toast ae-toast-<?= $esc($flash['type'] ?? 'info') ?>" role="status">
+            <span><?= $esc($flash['message']) ?></span>
+            <button type="button" class="ae-toast-close" aria-label="Dismiss notification">&times;</button>
         </div>
-    <?php endif; ?>
+    </div>
+<?php endif; ?>
+<main class="site-main ae-main-enter" id="main-content">
     <?= $content ?? '' ?>
 </main>
+
+<!-- Facebook-style Post Lightbox Modal -->
+<div class="agri-modal-backdrop hidden" id="post-lightbox-modal" role="dialog" aria-modal="true" aria-labelledby="post-lightbox-title">
+    <div class="agri-modal post-lightbox card">
+        <div class="agri-modal-head">
+            <h3 id="post-lightbox-title" class="mb-0">Post</h3>
+            <button type="button" class="btn-icon-muted js-close-post-lightbox" aria-label="Close">&times;</button>
+        </div>
+        <div class="post-lightbox-body" id="post-lightbox-content"></div>
+        <div class="post-lightbox-footer">
+            <a class="btn btn-primary btn-sm" id="post-lightbox-open-page" href="#">Open full post &amp; comments</a>
+            <button type="button" class="btn btn-outline btn-sm js-close-post-lightbox">Close</button>
+        </div>
+    </div>
+</div>
 
 <?php if ($layoutLoggedIn): ?>
     <!-- Share Confirmation Modal -->
@@ -31,7 +47,7 @@ require __DIR__ . '/partials/navbar.php';
                 <h3 id="share-modal-title" class="mb-0">Share Post</h3>
                 <button type="button" class="btn-icon-muted js-close-share-modal" aria-label="Close">&times;</button>
             </div>
-            <form method="post" action="<?= BASE_URL ?>/index.php?action=post_share" id="share-confirm-form">
+            <form method="post" action="<?= BASE_URL ?>/index.php?action=post_share" id="share-confirm-form" novalidate>
                 <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
                 <input type="hidden" name="post_id" id="share-modal-post-id" value="">
                 <p class="text-muted mb-2">Choose who can see this shared post:</p>
@@ -39,7 +55,7 @@ require __DIR__ . '/partials/navbar.php';
                     <label class="share-option-card">
                         <input type="radio" name="visibility" value="public" checked>
                         <div>
-                            <strong>🌍 Public Share</strong>
+                            <strong>Public Share</strong>
                             <div class="text-muted" style="font-size:0.84rem;">Visible on your public profile and in public feeds.</div>
                         </div>
                     </label>
@@ -47,14 +63,14 @@ require __DIR__ . '/partials/navbar.php';
                         <label class="share-option-card">
                             <input type="radio" name="visibility" value="private">
                             <div>
-                                <strong>🔒 Private Share</strong>
+                                <strong>Private Share</strong>
                                 <div class="text-muted" style="font-size:0.84rem;">Only visible to you on your profile. Hidden from everyone else.</div>
                             </div>
                         </label>
                     <?php endif; ?>
                 </div>
                 <div class="flex flex-between gap-sm">
-                    <button type="button" class="btn btn-secondary js-close-share-modal">Cancel</button>
+                    <button type="button" class="btn btn-outline js-close-share-modal">Cancel</button>
                     <button type="submit" class="btn btn-primary">Confirm Share</button>
                 </div>
             </form>
@@ -66,10 +82,10 @@ require __DIR__ . '/partials/navbar.php';
         <div class="agri-modal-backdrop hidden" id="report-problem-modal" role="dialog" aria-modal="true" aria-labelledby="report-modal-title">
             <div class="agri-modal card">
                 <div class="agri-modal-head">
-                    <h3 id="report-modal-title" class="mb-0">(!) Report a Problem</h3>
+                    <h3 id="report-modal-title" class="mb-0">Report a Problem</h3>
                     <button type="button" class="btn-icon-muted js-close-report-modal" aria-label="Close">&times;</button>
                 </div>
-                <form method="post" action="<?= BASE_URL ?>/index.php?action=report_submit" enctype="multipart/form-data">
+                <form method="post" action="<?= BASE_URL ?>/index.php?action=report_submit" enctype="multipart/form-data" id="report-problem-form" novalidate>
                     <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
                     <div class="form-group">
                         <label for="report-category">Problem Type</label>
@@ -83,18 +99,21 @@ require __DIR__ . '/partials/navbar.php';
                     </div>
                     <div class="form-group">
                         <label for="report-subject">Subject</label>
-                        <input type="text" id="report-subject" name="subject" class="form-control" maxlength="150" required placeholder="Brief summary of the issue">
+                        <input type="text" id="report-subject" name="subject" class="form-control" data-required="1" data-maxlen="150" data-label="Subject" placeholder="Brief summary of the issue">
+                        <div class="field-error" aria-live="polite"></div>
                     </div>
                     <div class="form-group">
                         <label for="report-description">Description</label>
-                        <textarea id="report-description" name="description" class="form-control" rows="4" maxlength="3000" required placeholder="Describe what happened..."></textarea>
+                        <textarea id="report-description" name="description" class="form-control" rows="4" data-required="1" data-maxlen="3000" data-label="Description" placeholder="Describe what happened..."></textarea>
+                        <div class="field-error" aria-live="polite"></div>
                     </div>
                     <div class="form-group">
                         <label for="report-attachment">Screenshot or Attachment (optional, JPG/PNG/WEBP/PDF)</label>
-                        <input type="file" id="report-attachment" name="attachment" class="form-control" accept="image/jpeg,image/png,image/webp,application/pdf">
+                        <input type="file" id="report-attachment" name="attachment" class="form-control" accept="image/jpeg,image/png,image/webp,application/pdf" data-allow-pdf="1" data-max-bytes="5242880">
+                        <div class="field-error" aria-live="polite"></div>
                     </div>
                     <div class="flex flex-between gap-sm">
-                        <button type="button" class="btn btn-secondary js-close-report-modal">Cancel</button>
+                        <button type="button" class="btn btn-outline js-close-report-modal">Cancel</button>
                         <button type="submit" class="btn btn-primary">Submit Report</button>
                     </div>
                 </form>
@@ -102,14 +121,14 @@ require __DIR__ . '/partials/navbar.php';
         </div>
     <?php endif; ?>
 
-    <!-- Floating Facebook Messenger-Style Chat Widget -->
+    <!-- Floating Messenger-Style Chat Widget -->
     <div class="messenger-dock" id="messenger-dock" data-csrf="<?= $esc($csrfToken ?? '') ?>" data-user-id="<?= (int) ($_SESSION['user_id'] ?? 0) ?>" data-can-write="<?= $layoutCanWrite ? '1' : '0' ?>">
         <div class="messenger-window card hidden" id="messenger-window" aria-label="Floating chat window">
             <div class="messenger-header">
                 <strong id="messenger-title">Messages</strong>
                 <div class="messenger-header-actions">
                     <button type="button" class="messenger-ctrl-btn hidden" id="messenger-back-btn" title="Back to conversations">&larr;</button>
-                    <button type="button" class="messenger-ctrl-btn" id="messenger-minimize-btn" title="Minimize">—</button>
+                    <button type="button" class="messenger-ctrl-btn" id="messenger-minimize-btn" title="Minimize">&mdash;</button>
                     <button type="button" class="messenger-ctrl-btn" id="messenger-close-btn" title="Close">&times;</button>
                 </div>
             </div>
@@ -128,22 +147,29 @@ require __DIR__ . '/partials/navbar.php';
                 <div id="messenger-thread-pane" class="hidden">
                     <div id="messenger-messages" class="messenger-messages"></div>
                     <?php if ($layoutCanWrite): ?>
-                        <form id="messenger-send-form" class="messenger-input-row">
-                            <input type="text" id="messenger-input" class="form-control form-control-sm" placeholder="Type a message..." maxlength="2000" autocomplete="off" required>
+                        <form id="messenger-send-form" class="messenger-input-row" novalidate>
+                            <input type="text" id="messenger-input" class="form-control form-control-sm" placeholder="Type a message..." data-required="1" data-maxlen="2000" data-label="Message" autocomplete="off">
                             <button type="submit" class="btn btn-primary btn-sm">Send</button>
                         </form>
+                        <div class="field-error messenger-field-error" id="messenger-input-error" aria-live="polite"></div>
                     <?php endif; ?>
                 </div>
             </div>
         </div>
 
         <button type="button" class="messenger-launcher" id="messenger-launcher" aria-label="Open chat">
-            💬 <span>Messages</span>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+            </svg>
+            <span>Messages</span>
             <span class="messenger-badge hidden" id="messenger-unread-badge">0</span>
         </button>
     </div>
 <?php endif; ?>
 
+<script src="<?= BASE_URL ?>/assets/js/stars.js" defer></script>
 <?php
+require __DIR__ . '/partials/dock.php';
 require __DIR__ . '/partials/footer.php';
+require __DIR__ . '/partials/delete_modal.php';
 require __DIR__ . '/partials/scripts.php';

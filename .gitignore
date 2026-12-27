@@ -6,6 +6,8 @@ Thumbs.db
 .env
 uploads/*
 !uploads/.gitkeep
+assets/uploads/events/*
+!assets/uploads/events/.gitkeep
 cache/
 tmp/
 *.tmp

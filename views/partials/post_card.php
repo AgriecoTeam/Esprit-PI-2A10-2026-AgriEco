@@ -46,15 +46,17 @@ $shareVisibility = $post['share_visibility'] ?? 'public';
     <?php endif; ?>
 
     <header class="post-header">
-        <a class="post-author-link" href="<?= BASE_URL ?>/index.php?action=profile&amp;id=<?= $authorId ?>">
-            <?php if ($authorAvatar !== ''): ?>
-                <img class="avatar" src="<?= $esc($authorAvatar) ?>" alt="<?= $esc($authorName) ?>">
-            <?php else: ?>
-                <span class="avatar avatar-fallback" aria-hidden="true"><?= $esc($authorInitial) ?></span>
-            <?php endif; ?>
+        <div class="post-author-wrap">
+            <a class="post-author-avatar-link" href="<?= BASE_URL ?>/index.php?action=profile&amp;id=<?= $authorId ?>" aria-label="<?= $esc($authorName) ?>">
+                <?php if ($authorAvatar !== ''): ?>
+                    <img class="avatar" src="<?= $esc($authorAvatar) ?>" alt="<?= $esc($authorName) ?>">
+                <?php else: ?>
+                    <span class="avatar avatar-fallback" aria-hidden="true"><?= $esc($authorInitial) ?></span>
+                <?php endif; ?>
+            </a>
             <div class="post-author-meta">
                 <div class="post-author-name">
-                    <strong><?= $esc($authorName) ?></strong>
+                    <a class="post-author-title" href="<?= BASE_URL ?>/index.php?action=profile&amp;id=<?= $authorId ?>"><strong><?= $esc($authorName) ?></strong></a>
                     <span class="badge badge-role-<?= $esc($post['role']) ?>"><?= $esc($post['role']) ?></span>
                     <?php if ($isSharedEntry): ?>
                         <span class="badge">Original Author</span>
@@ -68,18 +70,31 @@ $shareVisibility = $post['share_visibility'] ?? 'public';
                     <span>· <a href="<?= $esc($shareUrl) ?>" class="post-permalink"><?= $esc($createdLabel) ?></a></span>
                 </div>
             </div>
-        </a>
+        </div>
         <?php if (!$isSharedEntry && $viewerId !== null && $viewerId === $authorId): ?>
-            <form method="post" action="<?= BASE_URL ?>/index.php?action=post_delete" class="inline-form">
+            <form method="post" action="<?= BASE_URL ?>/index.php?action=post_delete" class="inline-form" novalidate>
                 <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
                 <input type="hidden" name="post_id" value="<?= $postId ?>">
-                <button type="submit" class="btn-icon-muted" title="Delete post" aria-label="Delete post">🗑️</button>
+                <button
+                    type="submit"
+                    class="btn-icon-muted"
+                    title="Delete post"
+                    aria-label="Delete post"
+                    data-delete-trigger
+                    data-entity="post"
+                    data-action="<?= BASE_URL ?>/index.php?action=post_delete"
+                    data-id-field="post_id"
+                    data-id="<?= $postId ?>"
+                    data-name="<?= $esc(mb_strimwidth((string) ($post['display_content'] ?: ('Post by ' . $authorName)), 0, 80, '...')) ?>"
+                    data-date="<?= $esc($createdLabel) ?>"
+                    data-csrf="<?= $esc($csrfToken ?? '') ?>"
+                >🗑️</button>
             </form>
         <?php endif; ?>
     </header>
 
     <?php if (($post['display_content'] ?? '') !== ''): ?>
-        <div class="post-body">
+        <div class="post-body js-open-post-modal" data-post-id="<?= $postId ?>" data-post-url="<?= $esc($shareUrl) ?>" role="button" tabindex="0" aria-label="Open post">
             <p><?= nl2br($esc($post['display_content'])) ?></p>
             <?php if (($post['moderation_status'] ?? '') === 'masked'): ?>
                 <p class="post-mod-note">This post was moderated by AgriEco.</p>
@@ -88,7 +103,7 @@ $shareVisibility = $post['share_visibility'] ?? 'public';
     <?php endif; ?>
 
     <?php if (!empty($post['media'])): ?>
-        <div class="post-media">
+        <div class="post-media js-open-post-modal" data-post-id="<?= $postId ?>" data-post-url="<?= $esc($shareUrl) ?>" role="button" tabindex="0" aria-label="Open post media">
             <?php foreach ($post['media'] as $media): ?>
                 <img src="<?= $esc(BASE_URL . '/' . ltrim((string) $media['file_path'], '/')) ?>" alt="Post media" loading="lazy">
             <?php endforeach; ?>
@@ -214,30 +229,40 @@ $shareVisibility = $post['share_visibility'] ?? 'public';
                         <?php else: ?>
                             <p class="comment-text" id="comment-text-<?= $cid ?>"><?= nl2br($esc($comment['display_content'])) ?></p>
 
-                            <?php if (($isCommentAuthor && !$isAdmin) || $isAdmin): ?>
-                                <div class="comment-actions">
-                                    <?php if ($isCommentAuthor && !$isAdmin): ?>
-                                        <button type="button" class="btn-link-muted js-edit-comment-btn" data-comment-id="<?= $cid ?>">Edit</button>
-                                    <?php endif; ?>
-                                    <form method="post" action="<?= BASE_URL ?>/index.php?action=comment_delete" class="inline-form">
-                                        <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
-                                        <input type="hidden" name="comment_id" value="<?= $cid ?>">
-                                        <button type="submit" class="btn-link-muted text-danger">Delete</button>
-                                    </form>
-                                </div>
-                            <?php endif; ?>
-
                             <?php if ($isCommentAuthor && !$isAdmin): ?>
-                                <form method="post" action="<?= BASE_URL ?>/index.php?action=comment_edit" class="comment-edit-form hidden" id="comment-edit-form-<?= $cid ?>">
+                                <form method="post" action="<?= BASE_URL ?>/index.php?action=comment_edit" class="comment-edit-form hidden" id="comment-edit-form-<?= $cid ?>" novalidate>
                                     <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
                                     <input type="hidden" name="comment_id" value="<?= $cid ?>">
-                                    <input type="text" name="content" class="form-control form-control-sm" value="<?= $esc($comment['display_content']) ?>" maxlength="2000" required>
+                                    <input type="text" name="content" class="form-control form-control-sm" value="<?= $esc($comment['display_content']) ?>" data-required="1" data-maxlen="2000" data-label="Comment">
                                     <button type="submit" class="btn btn-primary btn-sm">Save</button>
                                     <button type="button" class="btn btn-secondary btn-sm js-cancel-edit-comment" data-comment-id="<?= $cid ?>">Cancel</button>
                                 </form>
                             <?php endif; ?>
                         <?php endif; ?>
                     </div>
+                    <?php if (!$isDeleted && (($isCommentAuthor && !$isAdmin) || $isAdmin)): ?>
+                        <div class="comment-menu-wrap">
+                            <button
+                                type="button"
+                                class="comment-more-btn js-comment-menu-toggle"
+                                data-comment-id="<?= $cid ?>"
+                                aria-label="Comment options"
+                                aria-expanded="false"
+                                aria-controls="comment-menu-<?= $cid ?>"
+                                title="More options"
+                            >&#8943;</button>
+                            <div class="comment-more-menu hidden" id="comment-menu-<?= $cid ?>" role="menu">
+                                <?php if ($isCommentAuthor && !$isAdmin): ?>
+                                    <button type="button" class="comment-menu-item js-edit-comment-btn" data-comment-id="<?= $cid ?>" role="menuitem">Edit</button>
+                                <?php endif; ?>
+                                <form method="post" action="<?= BASE_URL ?>/index.php?action=comment_delete" class="comment-menu-form" novalidate>
+                                    <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
+                                    <input type="hidden" name="comment_id" value="<?= $cid ?>">
+                                    <button type="submit" class="comment-menu-item is-danger" role="menuitem">Delete</button>
+                                </form>
+                            </div>
+                        </div>
+                    <?php endif; ?>
                 </div>
             <?php endforeach; ?>
         </div>
@@ -274,10 +299,10 @@ $shareVisibility = $post['share_visibility'] ?? 'public';
         <?php if ($isAdmin): ?>
             <p class="text-muted mb-0" style="font-size:0.85rem;">Administrators moderate content and cannot write comments.</p>
         <?php elseif ($canWrite): ?>
-            <form method="post" action="<?= BASE_URL ?>/index.php?action=post_comment" class="comment-form js-comment-form" data-post-id="<?= $postId ?>">
+            <form method="post" action="<?= BASE_URL ?>/index.php?action=post_comment" class="comment-form js-comment-form" data-post-id="<?= $postId ?>" novalidate>
                 <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
                 <input type="hidden" name="post_id" value="<?= $postId ?>">
-                <input type="text" name="content" id="comment-input-<?= $postId ?>" class="form-control form-control-sm" placeholder="Write a comment..." maxlength="2000" required>
+                <input type="text" name="content" id="comment-input-<?= $postId ?>" class="form-control form-control-sm" placeholder="Write a comment..." data-required="1" data-maxlen="2000" data-label="Comment">
                 <button type="submit" class="btn btn-primary btn-sm">Send</button>
             </form>
         <?php elseif ($isLoggedIn): ?>

@@ -22,7 +22,7 @@ $emojis = ['🌾', '🚜', '🌱', '🍅', '🌿', '🐄', '🐓', '🌻', '☀�
     <div class="social-main">
         <?php if ($isLoggedIn && $canWrite): ?>
             <div class="card composer-card mb-3">
-                <form method="post" action="<?= BASE_URL ?>/index.php?action=post_create" enctype="multipart/form-data" id="post-composer-form">
+                <form method="post" action="<?= BASE_URL ?>/index.php?action=post_create" enctype="multipart/form-data" id="post-composer-form" novalidate>
                     <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
                     <input type="hidden" name="selected_gif" id="composer-selected-gif" value="">
 
@@ -32,7 +32,7 @@ $emojis = ['🌾', '🚜', '🌱', '🍅', '🌿', '🐄', '🐓', '🌻', '☀�
                         <?php else: ?>
                             <span class="avatar avatar-fallback"><?= $esc($viewerInitial) ?></span>
                         <?php endif; ?>
-                        <textarea name="content" id="composer-textarea" class="form-control composer-textarea" rows="3" placeholder="What's happening on your farm?" maxlength="5000"></textarea>
+                        <textarea name="content" id="composer-textarea" class="form-control composer-textarea" rows="3" placeholder="What's happening on your farm?" data-maxlen="5000" data-label="Post content"></textarea>
                     </div>
 
                     <div class="composer-preview hidden" id="composer-preview">

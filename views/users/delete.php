@@ -5,15 +5,15 @@ $userRole = $user->getRole();
 $canDelete = (bool) ($canDelete ?? false);
 $deleteBlockReason = (string) ($deleteBlockReason ?? '');
 ?>
-<div class="flex flex-between mb-3">
+<div class="page-header">
     <div>
-        <h1 class="mb-0">Confirm Deletion</h1>
-        <p class="text-muted mb-0">Review the account before permanently deleting it.</p>
+        <h1>Confirm Deletion</h1>
+        <p class="text-muted">Review the account before permanently deleting it.</p>
     </div>
     <a class="btn btn-outline" href="<?= BASE_URL ?>/index.php?action=users">Back to Users</a>
 </div>
 
-<article class="card" style="max-width:620px;border-top-color:var(--danger);">
+<article class="card card-danger" style="max-width:620px;">
     <?php if (!$canDelete): ?>
         <div class="alert alert-error" role="alert">
             <?= $esc($deleteBlockReason !== '' ? $deleteBlockReason : 'This user cannot be deleted.') ?>
@@ -49,7 +49,7 @@ $deleteBlockReason = (string) ($deleteBlockReason ?? '');
 
     <div class="flex mt-3">
         <?php if ($canDelete): ?>
-            <form method="post" action="<?= BASE_URL ?>/index.php?action=users_destroy&amp;id=<?= $esc($userId) ?>">
+            <form method="post" action="<?= BASE_URL ?>/index.php?action=users_destroy&amp;id=<?= $esc($userId) ?>" novalidate>
                 <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
                 <input type="hidden" name="id" value="<?= $esc($userId) ?>">
                 <button type="submit" class="btn btn-danger">Confirm Delete</button>

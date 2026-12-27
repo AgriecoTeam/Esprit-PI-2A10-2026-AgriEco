@@ -18,12 +18,13 @@ $categories = GroupController::CATEGORIES;
             </div>
         <?php endif; ?>
 
-        <form method="post" action="<?= BASE_URL ?>/index.php?action=group_create" enctype="multipart/form-data">
+        <form method="post" action="<?= BASE_URL ?>/index.php?action=group_create" enctype="multipart/form-data" novalidate>
             <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
 
             <div class="form-group">
                 <label for="group-name">Group Name</label>
-                <input type="text" id="group-name" name="name" class="form-control" minlength="3" maxlength="120" value="<?= $esc($old['name']) ?>" required>
+                <input type="text" id="group-name" name="name" class="form-control<?= isset($errors['name']) ? ' is-invalid' : '' ?>" data-required="1" data-minlen="3" data-maxlen="120" data-label="Group Name" value="<?= $esc($old['name']) ?>">
+                <div class="field-error" aria-live="polite"><?= $esc($errors['name'] ?? '') ?></div>
             </div>
 
             <div class="form-row">
@@ -47,12 +48,14 @@ $categories = GroupController::CATEGORIES;
 
             <div class="form-group">
                 <label for="group-description">Description</label>
-                <textarea id="group-description" name="description" class="form-control" rows="4" maxlength="2000" required><?= $esc($old['description']) ?></textarea>
+                <textarea id="group-description" name="description" class="form-control<?= isset($errors['description']) ? ' is-invalid' : '' ?>" rows="4" data-required="1" data-minlen="10" data-maxlen="2000" data-label="Description"><?= $esc($old['description']) ?></textarea>
+                <div class="field-error" aria-live="polite"><?= $esc($errors['description'] ?? '') ?></div>
             </div>
 
             <div class="form-group">
                 <label for="group-cover">Cover Image (optional, JPG/PNG/WEBP, max 4MB)</label>
-                <input type="file" id="group-cover" name="cover_image" class="form-control" accept="image/jpeg,image/png,image/webp">
+                <input type="file" id="group-cover" name="cover_image" class="form-control<?= isset($errors['cover_image']) ? ' is-invalid' : '' ?>" accept="image/jpeg,image/png,image/webp" data-max-bytes="4194304">
+                <div class="field-error" aria-live="polite"><?= $esc($errors['cover_image'] ?? '') ?></div>
             </div>
 
             <button type="submit" class="btn btn-primary">Create Group</button>

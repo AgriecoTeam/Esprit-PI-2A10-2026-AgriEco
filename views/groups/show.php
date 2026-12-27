@@ -14,10 +14,13 @@ $canWrite = $isLoggedIn && $authController->canWrite();
 <section class="container section" style="max-width:860px;">
     <p class="mb-2"><a href="<?= BASE_URL ?>/index.php?action=groups">&larr; All Groups</a></p>
 
-    <div class="card mb-3">
+    <div class="card group-banner mb-3">
         <?php if (!empty($group['cover_image'])): ?>
-            <img class="group-banner-cover mb-2" src="<?= $esc(BASE_URL . '/' . ltrim((string) $group['cover_image'], '/')) ?>" alt="<?= $esc($group['name']) ?>">
+            <div class="group-banner-cover">
+                <img src="<?= $esc(BASE_URL . '/' . ltrim((string) $group['cover_image'], '/')) ?>" alt="<?= $esc($group['name']) ?>">
+            </div>
         <?php endif; ?>
+        <div class="group-card-body">
         <div class="flex flex-between flex-wrap gap-sm" style="align-items:flex-start;">
             <div>
                 <div class="flex gap-sm mb-1">
@@ -61,27 +64,34 @@ $canWrite = $isLoggedIn && $authController->canWrite();
 
         <?php if ($isCreator && !empty($invitableUsers)): ?>
             <hr style="border:0;border-top:1px solid var(--line);margin:1rem 0;">
-            <form method="post" action="<?= BASE_URL ?>/index.php?action=group_invite" class="flex flex-wrap gap-sm" style="align-items:center;">
+            <form method="post" action="<?= BASE_URL ?>/index.php?action=group_invite" class="form-group" novalidate>
                 <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
                 <input type="hidden" name="group_id" value="<?= $gid ?>">
-                <label for="invite-user-select" class="mb-0" style="font-weight:700;">Invite Farmer / Member:</label>
-                <select id="invite-user-select" name="invited_user_id" class="form-control form-control-sm" style="max-width:260px;" required>
-                    <option value="">Choose a user...</option>
-                    <?php foreach ($invitableUsers as $iu): ?>
-                        <option value="<?= (int) $iu['id'] ?>"><?= $esc(($iu['full_name'] ?: $iu['username']) . ' (@' . $iu['username'] . ')') ?></option>
-                    <?php endforeach; ?>
-                </select>
-                <button type="submit" class="btn btn-primary btn-sm">Send Invitation</button>
+                <div class="flex flex-wrap gap-sm" style="align-items:center;">
+                    <label for="invite-user-select" class="mb-0" style="font-weight:700;">Invite Farmer / Member:</label>
+                    <select id="invite-user-select" name="invited_user_id" class="form-control form-control-sm" style="max-width:260px;" data-required="1" data-label="Member">
+                        <option value="">Choose a user...</option>
+                        <?php foreach ($invitableUsers as $iu): ?>
+                            <option value="<?= (int) $iu['id'] ?>"><?= $esc(($iu['full_name'] ?: $iu['username']) . ' (@' . $iu['username'] . ')') ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <button type="submit" class="btn btn-primary btn-sm">Send Invitation</button>
+                </div>
+                <div class="field-error" aria-live="polite"></div>
             </form>
         <?php endif; ?>
+        </div>
     </div>
 
     <?php if ($isMember && $canWrite && !$isAdmin): ?>
         <div class="card composer-card mb-3">
-            <form method="post" action="<?= BASE_URL ?>/index.php?action=post_create" enctype="multipart/form-data">
+            <form method="post" action="<?= BASE_URL ?>/index.php?action=post_create" enctype="multipart/form-data" novalidate>
                 <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
                 <input type="hidden" name="group_id" value="<?= $gid ?>">
-                <textarea name="content" class="form-control composer-textarea mb-2" rows="3" placeholder="Share a technique, question, or update with <?= $esc($group['name']) ?>..." maxlength="5000"></textarea>
+                <div class="form-group mb-2">
+                    <textarea name="content" class="form-control composer-textarea" rows="3" placeholder="Share a technique, question, or update with <?= $esc($group['name']) ?>..." data-maxlen="5000" data-label="Post content"></textarea>
+                    <div class="field-error" aria-live="polite"></div>
+                </div>
                 <div class="flex flex-between flex-wrap gap-sm">
                     <input type="file" name="media" accept="image/jpeg,image/png,image/webp,image/gif" class="form-control form-control-sm" style="max-width:280px;">
                     <button type="submit" class="btn btn-primary">Post to Group</button>

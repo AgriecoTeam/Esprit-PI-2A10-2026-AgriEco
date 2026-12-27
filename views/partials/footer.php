@@ -13,19 +13,25 @@ $footerLoggedIn = $authController->isAuthenticated();
                 </span>
                 <p class="footer-tagline" lang="fr">Du champ au client, sans intermédiaire</p>
                 <div class="eco-scale" aria-label="Eco score scale">
-                    <span class="eco-badge eco-a">Éco A</span>
-                    <span class="eco-badge eco-b">Éco B</span>
-                    <span class="eco-badge eco-c">Éco C</span>
-                    <span class="eco-badge eco-d">Éco D</span>
-                    <span class="eco-badge eco-e">Éco E</span>
+                    <span class="eco-badge eco-a" data-tooltip="Outstanding environmental score">Éco A</span>
+                    <span class="eco-badge eco-b" data-tooltip="Very good environmental score">Éco B</span>
+                    <span class="eco-badge eco-c" data-tooltip="Average environmental score">Éco C</span>
+                    <span class="eco-badge eco-d" data-tooltip="Below average environmental score">Éco D</span>
+                    <span class="eco-badge eco-e" data-tooltip="Poor environmental score">Éco E</span>
                 </div>
             </div>
             <div>
                 <h3>Navigation</h3>
                 <ul class="footer-links">
                     <li><a href="<?= BASE_URL ?>/index.php?action=home">Home</a></li>
+                    <li><a href="<?= BASE_URL ?>/index.php?action=feed">Social Feed</a></li>
+                    <li><a href="<?= BASE_URL ?>/index.php?action=groups">Agricultural Groups</a></li>
+                    <li><a href="<?= BASE_URL ?>/index.php?action=products">Products</a></li>
+                    <li><a href="<?= BASE_URL ?>/index.php?action=categories">Categories</a></li>
+                    <li><a href="<?= BASE_URL ?>/index.php?action=events">Events</a></li>
                     <?php if ($footerLoggedIn): ?>
                         <li><a href="<?= BASE_URL ?>/index.php?action=dashboard">Dashboard</a></li>
+                        <li><a href="<?= BASE_URL ?>/index.php?action=my_registrations">My Registrations</a></li>
                     <?php else: ?>
                         <li><a href="<?= BASE_URL ?>/index.php?action=login">Login</a></li>
                         <li><a href="<?= BASE_URL ?>/index.php?action=register">Register</a></li>

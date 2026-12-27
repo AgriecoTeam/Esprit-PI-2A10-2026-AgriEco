@@ -5,14 +5,15 @@ $spamReports = $spamReports ?? [];
 $statuses = ReportController::STATUSES;
 $categories = ReportController::CATEGORIES;
 ?>
-<div class="flex flex-between mb-3">
+<div class="page-header">
     <div>
-        <h1 class="mb-0">Problem Reports &amp; Spam</h1>
-        <p class="text-muted mb-0">Review user-submitted platform issues, bugs, abuse reports, and separated spam submissions.</p>
+        <h1>Problem Reports &amp; Spam</h1>
+        <p class="text-muted">Review user-submitted platform issues, bugs, abuse reports, and separated spam submissions.</p>
     </div>
+    <a class="btn btn-outline btn-sm" href="<?= BASE_URL ?>/index.php?action=admin_moderation">Content Moderation</a>
 </div>
 
-<section class="grid grid-2 mb-3">
+<section class="grid grid-2 mb-3 ae-stagger">
     <article class="card stat-card">
         <span class="stat-label">Regular Reports</span>
         <span class="stat-value"><?= count($regularReports) ?></span>

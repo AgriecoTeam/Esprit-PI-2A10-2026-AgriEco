@@ -1,0 +1,73 @@
+:root {
+    /* Brand & Palette */
+    --forest: #1F3A2B;
+    --forest-dark: #162A20;
+    --forest-soft: #2B503B;
+    --leaf: #3E8E5A;
+    --leaf-dark: #2F7046;
+    --leaf-tint: #E8F3EC;
+    --cream: #F6F4EC;
+    --cream-dark: #ECE8D8;
+    --ochre: #DFA13A;
+    --ochre-dark: #C48A25;
+    --ochre-tint: #FBF1DB;
+
+    /* Eco Score */
+    --eco-a: #40865A;
+    --eco-b: #90B66D;
+    --eco-c: #E6C341;
+    --eco-d: #DFA13A;
+    --eco-e: #A93926;
+
+    /* Surfaces & Text */
+    --ink: #1B2A21;
+    --muted: #55635A;
+    --line: #DDD8C6;
+    --white: #FFFFFF;
+    --danger: #A93926;
+    --danger-dark: #86291B;
+    --danger-tint: #F8E5E1;
+    --info-tint: #E7EEF0;
+    --info-border: #4A7A89;
+    --bo-bg: #E9EDE8;
+    --bo-line: #CBD5CB;
+
+    /* Spacing Scale */
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-6: 24px;
+    --space-8: 32px;
+    --space-12: 48px;
+    --space-16: 64px;
+
+    /* Radii */
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 14px;
+    --radius-pill: 999px;
+
+    /* Shadows */
+    --shadow-sm: 0 1px 3px rgba(22, 42, 32, 0.06), 0 1px 2px rgba(22, 42, 32, 0.04);
+    --shadow-md: 0 6px 16px rgba(22, 42, 32, 0.08);
+    --shadow-lg: 0 16px 36px rgba(22, 42, 32, 0.16);
+
+    /* Typography */
+    --font-heading: 'Domine', Georgia, 'Times New Roman', serif;
+    --font-body: 'Nunito Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+    --text-xs: 0.75rem;
+    --text-sm: 0.875rem;
+    --text-base: 1rem;
+    --text-lg: 1.125rem;
+    --text-xl: 1.35rem;
+    --text-2xl: 1.75rem;
+    --text-3xl: clamp(1.9rem, 3.6vw, 2.65rem);
+
+    /* Layout & Motion */
+    --container-max: 1180px;
+    --sidebar-width: 256px;
+    --dur-fast: 150ms;
+    --dur-base: 220ms;
+    --ease-out: cubic-bezier(.2, .8, .2, 1);
+}

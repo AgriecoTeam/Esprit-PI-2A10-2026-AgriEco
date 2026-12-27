@@ -12,10 +12,10 @@ $formAction = $isEdit
 $invalid = static fn(string $field): string => isset($errors[$field]) ? ' is-invalid' : '';
 $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'aria-invalid="true"' : '';
 ?>
-<div class="flex flex-between mb-3">
+<div class="page-header">
     <div>
-        <h1 class="mb-0"><?= $isEdit ? 'Edit User' : 'Add User' ?></h1>
-        <p class="text-muted mb-0">
+        <h1><?= $isEdit ? 'Edit User' : 'Add User' ?></h1>
+        <p class="text-muted">
             <?= $isEdit ? 'Update account details, role and access status.' : 'Create a new AgriEco user account.' ?>
         </p>
     </div>
@@ -39,7 +39,7 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
         </div>
     <?php endif; ?>
 
-    <form method="post" action="<?= $esc($formAction) ?>">
+    <form method="post" action="<?= $esc($formAction) ?>" novalidate>
         <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
         <?php if ($isEdit): ?>
             <input type="hidden" name="id" value="<?= $esc($userId) ?>">
@@ -53,34 +53,34 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                 name="username"
                 class="form-control<?= $invalid('username') ?>"
                 value="<?= $esc($old['username'] ?? '') ?>"
-                minlength="3"
-                maxlength="50"
-                pattern="[A-Za-z0-9_.\-]+"
+                data-required="1"
+                data-minlen="3"
+                data-maxlen="50"
+                data-pattern="[A-Za-z0-9_.\-]+"
+                data-label="Username"
                 <?= $ariaInvalid('username') ?>
-                required
                 autofocus
             >
             <p class="form-hint">3 to 50 characters: letters, numbers, dots, hyphens and underscores.</p>
-            <?php if (isset($errors['username'])): ?>
-                <p class="field-error"><?= $esc($errors['username']) ?></p>
-            <?php endif; ?>
+            <div class="field-error" aria-live="polite"><?= $esc($errors['username'] ?? '') ?></div>
         </div>
 
         <div class="form-group">
             <label for="email">Email address</label>
             <input
-                type="email"
+                type="text"
+                inputmode="email"
                 id="email"
                 name="email"
                 class="form-control<?= $invalid('email') ?>"
                 value="<?= $esc($old['email'] ?? '') ?>"
-                maxlength="150"
+                data-required="1"
+                data-type="email"
+                data-maxlen="150"
+                data-label="Email address"
                 <?= $ariaInvalid('email') ?>
-                required
             >
-            <?php if (isset($errors['email'])): ?>
-                <p class="field-error"><?= $esc($errors['email']) ?></p>
-            <?php endif; ?>
+            <div class="field-error" aria-live="polite"><?= $esc($errors['email'] ?? '') ?></div>
         </div>
 
         <div class="form-row">
@@ -90,8 +90,9 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                     id="role"
                     name="role"
                     class="form-control<?= $invalid('role') ?>"
+                    data-required="1"
+                    data-label="Role"
                     <?= $ariaInvalid('role') ?>
-                    required
                 >
                     <?php foreach ($roles as $roleOption): ?>
                         <option
@@ -103,9 +104,7 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                         </option>
                     <?php endforeach; ?>
                 </select>
-                <?php if (isset($errors['role'])): ?>
-                    <p class="field-error"><?= $esc($errors['role']) ?></p>
-                <?php endif; ?>
+                <div class="field-error" aria-live="polite"><?= $esc($errors['role'] ?? '') ?></div>
             </div>
 
             <div class="form-group">
@@ -114,15 +113,14 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                     id="can_write"
                     name="can_write"
                     class="form-control<?= $invalid('can_write') ?>"
+                    data-required="1"
+                    data-label="Status"
                     <?= $ariaInvalid('can_write') ?>
-                    required
                 >
                     <option value="1"<?= (string) ($old['can_write'] ?? '1') === '1' ? ' selected' : '' ?>>Read &amp; Write</option>
                     <option value="0"<?= (string) ($old['can_write'] ?? '1') === '0' ? ' selected' : '' ?>>Read Only</option>
                 </select>
-                <?php if (isset($errors['can_write'])): ?>
-                    <p class="field-error"><?= $esc($errors['can_write']) ?></p>
-                <?php endif; ?>
+                <div class="field-error" aria-live="polite"><?= $esc($errors['can_write'] ?? '') ?></div>
             </div>
         </div>
 
@@ -134,14 +132,14 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                     id="password"
                     name="password"
                     class="form-control<?= $invalid('password') ?>"
-                    minlength="8"
+                    data-minlen="8"
+                    data-password-strength="1"
+                    data-label="Password"
                     autocomplete="new-password"
                     <?= $ariaInvalid('password') ?>
-                    <?= $isEdit ? '' : 'required' ?>
+                    <?= $isEdit ? '' : 'data-required="1"' ?>
                 >
-                <?php if (isset($errors['password'])): ?>
-                    <p class="field-error"><?= $esc($errors['password']) ?></p>
-                <?php endif; ?>
+                <div class="field-error" aria-live="polite"><?= $esc($errors['password'] ?? '') ?></div>
             </div>
 
             <div class="form-group">
@@ -151,14 +149,13 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                     id="password_confirm"
                     name="password_confirm"
                     class="form-control<?= $invalid('password_confirm') ?>"
-                    minlength="8"
+                    data-minlen="8"
+                    data-label="Confirm password"
                     autocomplete="new-password"
                     <?= $ariaInvalid('password_confirm') ?>
-                    <?= $isEdit ? '' : 'required' ?>
+                    <?= $isEdit ? '' : 'data-required="1"' ?>
                 >
-                <?php if (isset($errors['password_confirm'])): ?>
-                    <p class="field-error"><?= $esc($errors['password_confirm']) ?></p>
-                <?php endif; ?>
+                <div class="field-error" aria-live="polite"><?= $esc($errors['password_confirm'] ?? '') ?></div>
             </div>
         </div>
         <p class="form-hint mb-3">

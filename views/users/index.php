@@ -36,33 +36,35 @@ $buildQuery = static function (array $overrides = []) use ($search, $roleFilter,
 
 $startItem = $filteredTotal > 0 ? (($page - 1) * $perPage) + 1 : 0;
 $endItem = $filteredTotal > 0 ? min($filteredTotal, $page * $perPage) : 0;
+$preserveExtras = json_encode([
+    'search' => $search,
+    'role' => $roleFilter,
+    'page' => $page > 1 ? $page : '',
+], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
 ?>
-<div class="flex flex-between mb-3">
+<div class="page-header">
     <div>
-        <h1 class="mb-0">Users</h1>
-        <p class="text-muted mb-0">Manage platform accounts, roles and access status.</p>
+        <h1>Users</h1>
+        <p class="text-muted">Manage platform accounts, roles and access status.</p>
     </div>
     <a class="btn btn-primary" href="<?= BASE_URL ?>/index.php?action=users_create">+ Add User</a>
 </div>
 
-<section class="card mb-3" aria-label="Total accounts">
-    <div class="stat-card">
-        <span class="stat-label">Total accounts</span>
+<section class="grid grid-4 mb-3 ae-stagger" aria-label="Accounts summary">
+    <article class="card stat-card">
+        <span class="stat-label">Total Accounts</span>
         <span class="stat-value"><?= $esc($totalUsers) ?></span>
-    </div>
-</section>
-
-<section class="grid grid-4 mb-3" aria-label="Accounts by role">
+    </article>
     <?php foreach ($roles as $roleOption): ?>
         <article class="card stat-card">
-            <span class="stat-label"><span class="badge badge-role-<?= $esc($roleOption) ?>"><?= $esc($roleOption) ?></span></span>
+            <span class="stat-label"><?= $esc(ucfirst($roleOption)) ?>s</span>
             <span class="stat-value"><?= $esc($roleCounts[$roleOption] ?? 0) ?></span>
         </article>
     <?php endforeach; ?>
 </section>
 
-<section class="card mb-3" aria-label="Search and filter users">
-    <form class="inline-form" method="get" action="<?= BASE_URL ?>/index.php" style="justify-content:space-between;">
+<section class="card ev-filter-bar mb-3" aria-label="Search and filter users">
+    <form class="inline-form" method="get" action="<?= BASE_URL ?>/index.php" style="justify-content:space-between;" novalidate>
         <input type="hidden" name="action" value="users">
         <div class="inline-form" style="flex:1;min-width:260px;">
             <label class="visually-hidden" for="users-search">Search by username or email</label>
@@ -73,14 +75,14 @@ $endItem = $filteredTotal > 0 ? min($filteredTotal, $page * $perPage) : 0;
                 class="form-control form-control-sm"
                 placeholder="Search username or email..."
                 value="<?= $esc($search) ?>"
-                style="max-width:300px;"
+                style="max-width:280px;"
             >
 
             <label class="visually-hidden" for="users-role-filter">Filter by role</label>
-            <select id="users-role-filter" name="role" class="form-control form-control-sm" style="max-width:190px;">
+            <select id="users-role-filter" name="role" class="form-control form-control-sm" style="max-width:180px;">
                 <option value="">All roles</option>
                 <?php foreach ($roles as $roleOption): ?>
-                    <option value="<?= $esc($roleOption) ?>"<?= $roleFilter === $roleOption ? ' selected' : '' ?>><?= $esc($roleOption) ?></option>
+                    <option value="<?= $esc($roleOption) ?>"<?= $roleFilter === $roleOption ? ' selected' : '' ?>><?= $esc(ucfirst($roleOption)) ?></option>
                 <?php endforeach; ?>
             </select>
 
@@ -89,7 +91,7 @@ $endItem = $filteredTotal > 0 ? min($filteredTotal, $page * $perPage) : 0;
                 <a class="btn btn-outline btn-sm" href="<?= BASE_URL ?>/index.php?action=users">Reset</a>
             <?php endif; ?>
         </div>
-        <span class="text-muted" style="font-size:0.9rem;">
+        <span class="text-muted" style="font-size:0.86rem;">
             Showing <?= $esc($startItem) ?>–<?= $esc($endItem) ?> of <?= $esc($filteredTotal) ?>
         </span>
     </form>
@@ -120,6 +122,8 @@ $endItem = $filteredTotal > 0 ? min($filteredTotal, $page * $perPage) : 0;
                         $rowId = (int) $listedUser->getId();
                         $rowRole = $listedUser->getRole();
                         $rowCanWrite = $listedUser->getCanWrite();
+                        $statusLabel = $rowCanWrite ? 'Read & Write' : 'Read only';
+                        $statusBadgeClass = $rowCanWrite ? 'badge-write' : 'badge-readonly';
                         $rowCreatedRaw = $listedUser->getCreatedAt();
                         $rowTimestamp = $rowCreatedRaw !== null ? strtotime($rowCreatedRaw) : false;
                         $rowCreated = $rowTimestamp !== false ? date('d M Y', $rowTimestamp) : (string) $rowCreatedRaw;
@@ -127,7 +131,7 @@ $endItem = $filteredTotal > 0 ? min($filteredTotal, $page * $perPage) : 0;
                         $isLastAdmin = $rowRole === 'admin' && $adminCount <= 1;
                         ?>
                         <tr>
-                            <td><?= $esc($rowId) ?></td>
+                            <td class="ae-cell-nowrap"><?= $esc($rowId) ?></td>
                             <td>
                                 <a href="<?= BASE_URL ?>/index.php?action=users_show&amp;id=<?= $esc($rowId) ?>">
                                     <strong><?= $esc($listedUser->getUsername()) ?></strong>
@@ -137,30 +141,66 @@ $endItem = $filteredTotal > 0 ? min($filteredTotal, $page * $perPage) : 0;
                                 <?php endif; ?>
                             </td>
                             <td><?= $esc($listedUser->getEmail()) ?></td>
-                            <td><span class="badge badge-role-<?= $esc($rowRole) ?>"><?= $esc($rowRole) ?></span></td>
-                            <td>
-                                <form class="inline-form" method="post" action="<?= BASE_URL ?>/index.php?action=users_toggle_status">
-                                    <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
-                                    <input type="hidden" name="user_id" value="<?= $esc($rowId) ?>">
-                                    <input type="hidden" name="search" value="<?= $esc($search) ?>">
-                                    <input type="hidden" name="role" value="<?= $esc($roleFilter) ?>">
-                                    <input type="hidden" name="page" value="<?= $esc($page) ?>">
-                                    <?php if ($rowCanWrite): ?>
-                                        <span class="badge badge-write">Read &amp; Write</span>
-                                        <button type="submit" class="btn btn-outline btn-sm" title="Switch to Read only">Restrict</button>
-                                    <?php else: ?>
-                                        <span class="badge badge-readonly">Read only</span>
-                                        <button type="submit" class="btn btn-primary btn-sm" title="Enable Read &amp; Write">Activate</button>
-                                    <?php endif; ?>
-                                </form>
+                            <td class="ae-cell-nowrap"><span class="badge badge-role-<?= $esc($rowRole) ?>"><?= $esc($rowRole) ?></span></td>
+                            <td class="ae-cell-nowrap">
+                                <span class="badge <?= $esc($statusBadgeClass) ?>"><?= $esc($statusLabel) ?></span>
                             </td>
-                            <td><?= $esc($rowCreated) ?></td>
-                            <td>
-                                <div class="inline-form">
-                                    <a class="btn btn-outline btn-sm" href="<?= BASE_URL ?>/index.php?action=users_show&amp;id=<?= $esc($rowId) ?>">View</a>
-                                    <a class="btn btn-secondary btn-sm" href="<?= BASE_URL ?>/index.php?action=users_edit&amp;id=<?= $esc($rowId) ?>">Edit</a>
+                            <td class="ae-cell-nowrap"><?= $esc($rowCreated) ?></td>
+                            <td class="ae-cell-nowrap">
+                                <div class="ae-actions-row">
+                                    <a
+                                        class="btn btn-outline btn-sm"
+                                        href="<?= BASE_URL ?>/index.php?action=users_show&amp;id=<?= $esc($rowId) ?>"
+                                        data-tooltip="View profile"
+                                        aria-label="View <?= $esc($listedUser->getUsername()) ?>"
+                                    >View</a>
+                                    <a
+                                        class="btn btn-secondary btn-sm"
+                                        href="<?= BASE_URL ?>/index.php?action=users_edit&amp;id=<?= $esc($rowId) ?>"
+                                        data-tooltip="Edit account"
+                                        aria-label="Edit <?= $esc($listedUser->getUsername()) ?>"
+                                    >Edit</a>
+                                    <form class="ae-inline-form-single" method="post" action="<?= BASE_URL ?>/index.php?action=users_toggle_status" novalidate>
+                                        <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
+                                        <input type="hidden" name="user_id" value="<?= $esc($rowId) ?>">
+                                        <input type="hidden" name="search" value="<?= $esc($search) ?>">
+                                        <input type="hidden" name="role" value="<?= $esc($roleFilter) ?>">
+                                        <input type="hidden" name="page" value="<?= $esc($page) ?>">
+                                        <?php if ($rowCanWrite): ?>
+                                            <button
+                                                type="submit"
+                                                class="btn btn-outline btn-sm"
+                                                data-tooltip="Switch to Read only"
+                                                aria-label="Restrict <?= $esc($listedUser->getUsername()) ?>"
+                                            >Restrict</button>
+                                        <?php else: ?>
+                                            <button
+                                                type="submit"
+                                                class="btn btn-primary btn-sm"
+                                                data-tooltip="Enable Read &amp; Write"
+                                                aria-label="Activate <?= $esc($listedUser->getUsername()) ?>"
+                                            >Activate</button>
+                                        <?php endif; ?>
+                                    </form>
                                     <?php if (!$isSelf && !$isLastAdmin): ?>
-                                        <a class="btn btn-danger btn-sm" href="<?= BASE_URL ?>/index.php?action=users_delete&amp;id=<?= $esc($rowId) ?>">Delete</a>
+                                        <a
+                                            class="btn btn-text-danger btn-sm"
+                                            href="<?= BASE_URL ?>/index.php?action=users_delete&amp;id=<?= $esc($rowId) ?>"
+                                            data-delete-trigger
+                                            data-entity="user"
+                                            data-action="<?= BASE_URL ?>/index.php?action=users_destroy&amp;id=<?= $esc($rowId) ?>"
+                                            data-id-field="id"
+                                            data-id="<?= $esc($rowId) ?>"
+                                            data-name="<?= $esc($listedUser->getUsername()) ?>"
+                                            data-email="<?= $esc($listedUser->getEmail()) ?>"
+                                            data-role="<?= $esc($rowRole) ?>"
+                                            data-status="<?= $esc($statusLabel) ?>"
+                                            data-status-class="<?= $esc($statusBadgeClass) ?>"
+                                            data-csrf="<?= $esc($csrfToken ?? '') ?>"
+                                            data-extras="<?= $esc($preserveExtras) ?>"
+                                            data-tooltip="Delete user"
+                                            aria-label="Delete <?= $esc($listedUser->getUsername()) ?>"
+                                        >Delete</a>
                                     <?php endif; ?>
                                 </div>
                             </td>

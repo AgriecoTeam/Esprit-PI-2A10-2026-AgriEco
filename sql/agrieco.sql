@@ -29,6 +29,7 @@ VALUES (
 CREATE TABLE IF NOT EXISTS posts (
     id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL,
+    group_id INT NULL,
     original_content TEXT NOT NULL,
     display_content TEXT NOT NULL,
     moderation_status ENUM('published','pending','masked','deleted') NOT NULL DEFAULT 'published',
@@ -38,6 +39,7 @@ CREATE TABLE IF NOT EXISTS posts (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX idx_posts_user (user_id),
     INDEX idx_posts_status_created (moderation_status, created_at),
+    INDEX idx_posts_group (group_id),
     CONSTRAINT fk_posts_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     CONSTRAINT fk_posts_moderator FOREIGN KEY (moderated_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -71,9 +73,14 @@ CREATE TABLE IF NOT EXISTS comments (
     user_id INT NOT NULL,
     original_content TEXT NOT NULL,
     display_content TEXT NOT NULL,
+    is_edited TINYINT(1) NOT NULL DEFAULT 0,
+    edited_at DATETIME NULL,
     moderation_status ENUM('published','pending','masked','deleted') NOT NULL DEFAULT 'published',
+    is_masked TINYINT(1) NOT NULL DEFAULT 0,
     moderated_by INT NULL,
     moderated_at DATETIME NULL,
+    deleted_by INT NULL,
+    deleted_at DATETIME NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_comments_post_status (post_id, moderation_status),
     CONSTRAINT fk_comments_post FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE,
@@ -85,6 +92,7 @@ CREATE TABLE IF NOT EXISTS post_shares (
     id INT AUTO_INCREMENT PRIMARY KEY,
     post_id INT NOT NULL,
     user_id INT NOT NULL,
+    visibility ENUM('public','private') NOT NULL DEFAULT 'public',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_post_user_share (post_id, user_id),
     INDEX idx_shares_post (post_id),
@@ -281,4 +289,152 @@ CREATE TABLE IF NOT EXISTS reports (
     INDEX idx_reports_user_hash (user_id, content_hash, created_at),
     CONSTRAINT fk_reports_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     CONSTRAINT fk_reports_reviewer FOREIGN KEY (reviewed_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- === Integrated Leith Modules Schema (Products, Events, Farms) ===
+CREATE TABLE IF NOT EXISTS categories (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL UNIQUE,
+    description TEXT NULL,
+    image VARCHAR(255) NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS products (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    category_id INT NOT NULL,
+    seller_id INT NOT NULL,
+    label VARCHAR(150) NOT NULL,
+    description TEXT NULL,
+    image VARCHAR(255) NULL,
+    quantity INT NOT NULL DEFAULT 0,
+    price DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    eco_score ENUM('A','B','C','D','E') NOT NULL DEFAULT 'B',
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_products_category (category_id),
+    INDEX idx_products_seller (seller_id),
+    INDEX idx_products_active_created (is_active, created_at),
+    CONSTRAINT fk_products_category FOREIGN KEY (category_id) REFERENCES categories(id),
+    CONSTRAINT fk_products_seller FOREIGN KEY (seller_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS product_eco_ratings (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    product_id INT NOT NULL,
+    user_id INT NOT NULL,
+    rating TINYINT UNSIGNED NOT NULL,
+    comment VARCHAR(500) NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_product_eco_rating_user (product_id, user_id),
+    INDEX idx_eco_ratings_product (product_id),
+    CONSTRAINT fk_eco_ratings_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
+    CONSTRAINT fk_eco_ratings_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS orders (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id INT UNSIGNED NOT NULL,
+    product_id INT UNSIGNED NOT NULL,
+    quantity INT NOT NULL,
+    total_price DECIMAL(10,2) NOT NULL,
+    status VARCHAR(32) NOT NULL DEFAULT 'confirmed',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_orders_user_id (user_id),
+    INDEX idx_orders_product_id (product_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS event_categories (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    slug VARCHAR(120) NOT NULL UNIQUE,
+    icon VARCHAR(16) NOT NULL DEFAULT '🌱',
+    description TEXT NULL,
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS events (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    organizer_id INT NOT NULL,
+    category_id INT NOT NULL,
+    title VARCHAR(120) NOT NULL,
+    description TEXT NOT NULL,
+    governorate VARCHAR(80) NOT NULL,
+    address VARCHAR(255) NOT NULL,
+    start_datetime DATETIME NOT NULL,
+    end_datetime DATETIME NOT NULL,
+    is_free TINYINT(1) NOT NULL DEFAULT 1,
+    price DECIMAL(10,2) NULL,
+    commission_rate DECIMAL(5,2) NOT NULL DEFAULT 10.00,
+    capacity INT NULL,
+    contact_phone VARCHAR(30) NULL,
+    image_path VARCHAR(255) NULL,
+    status ENUM('pending','approved','rejected','cancelled') NOT NULL DEFAULT 'pending',
+    rejection_reason TEXT NULL,
+    is_featured TINYINT(1) NOT NULL DEFAULT 0,
+    reviewed_by INT NULL,
+    reviewed_at DATETIME NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_events_status_start (status, start_datetime),
+    INDEX idx_events_category (category_id),
+    CONSTRAINT fk_events_category FOREIGN KEY (category_id) REFERENCES event_categories(id),
+    CONSTRAINT fk_events_organizer FOREIGN KEY (organizer_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_events_reviewer FOREIGN KEY (reviewed_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS event_participations (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    event_id INT NOT NULL,
+    user_id INT NOT NULL,
+    status ENUM('registered','cancelled') NOT NULL DEFAULT 'registered',
+    registered_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uniq_event_user (event_id, user_id),
+    CONSTRAINT fk_part_event FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE,
+    CONSTRAINT fk_part_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS event_payments (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    participation_id INT NOT NULL,
+    event_id INT NOT NULL,
+    user_id INT NOT NULL,
+    ticket_price DECIMAL(10,2) NOT NULL,
+    commission_rate DECIMAL(5,2) NOT NULL,
+    commission_amount DECIMAL(10,2) NOT NULL,
+    organizer_net DECIMAL(10,2) NOT NULL,
+    payment_status ENUM('pending','paid','refunded') NOT NULL DEFAULT 'pending',
+    paid_at DATETIME NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_payment_participation (participation_id),
+    INDEX idx_payments_paid_status (paid_at, payment_status),
+    INDEX idx_payments_event (event_id),
+    INDEX idx_payments_user (user_id),
+    CONSTRAINT fk_payment_event FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE,
+    CONSTRAINT fk_payment_participation FOREIGN KEY (participation_id) REFERENCES event_participations(id) ON DELETE CASCADE,
+    CONSTRAINT fk_payment_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS exploitation (
+    id_exp INT AUTO_INCREMENT PRIMARY KEY,
+    id_agr INT NOT NULL,
+    adresse VARCHAR(100) NOT NULL,
+    taille_exp INT NOT NULL,
+    nombre_parc INT NOT NULL DEFAULT 0,
+    rating_exp VARCHAR(1) NULL,
+    INDEX fk_exploitation_user (id_agr),
+    CONSTRAINT fk_exploitation_user FOREIGN KEY (id_agr) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS parcelle (
+    id_parc INT AUTO_INCREMENT PRIMARY KEY,
+    id_exp INT NOT NULL,
+    taille_parc INT NOT NULL,
+    content_parc VARCHAR(100) NOT NULL,
+    rating_parc VARCHAR(1) NULL,
+    INDEX fk_parcelle_exploitation (id_exp),
+    CONSTRAINT fk_parcelle_exploitation FOREIGN KEY (id_exp) REFERENCES exploitation(id_exp) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
