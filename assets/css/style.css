@@ -3919,4 +3919,6 @@ body.front-office .badge-role-association{background:#f0c27a;color:#1f2a10}
   .bo .side nav{flex:1;min-height:0;gap:8px;scrollbar-width:thin;scrollbar-color:rgba(149,213,178,.5) transparent}
   .bo .side nav a.nav{flex:1 0 36px;max-height:48px;padding-top:0;padding-bottom:0}
   .bo .side .plan{padding-top:8px;padding-bottom:8px}
+  .bo .side nav{overflow-x:hidden}
+  .bo .side nav a.nav:hover{transform:none}
 }
