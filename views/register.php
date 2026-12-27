@@ -27,7 +27,7 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
             </div>
         <?php endif; ?>
 
-        <form method="post" action="<?= BASE_URL ?>/index.php?action=register">
+        <form method="post" action="<?= BASE_URL ?>/index.php?action=register" novalidate data-validate-form="register">
             <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
 
             <div class="form-group">
@@ -38,12 +38,8 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                     name="username"
                     class="form-control<?= $invalid('username') ?>"
                     value="<?= $esc($old['username'] ?? '') ?>"
-                    minlength="3"
-                    maxlength="50"
-                    pattern="[A-Za-z0-9_.\-]+"
                     autocomplete="username"
                     <?= $ariaInvalid('username') ?>
-                    required
                     autofocus
                 >
                 <p class="form-hint">3 to 50 characters: letters, numbers, dots, hyphens and underscores.</p>
@@ -52,15 +48,14 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
             <div class="form-group">
                 <label for="email">Email address</label>
                 <input
-                    type="email"
+                    type="text"
+                    inputmode="email"
                     id="email"
                     name="email"
                     class="form-control<?= $invalid('email') ?>"
                     value="<?= $esc($old['email'] ?? '') ?>"
-                    maxlength="150"
                     autocomplete="email"
                     <?= $ariaInvalid('email') ?>
-                    required
                 >
             </div>
 
@@ -75,7 +70,6 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                                 name="role"
                                 value="<?= $esc($value) ?>"
                                 <?= $selectedRole === $value ? 'checked' : '' ?>
-                                required
                             >
                             <label for="role-<?= $esc($value) ?>"><?= $esc($label) ?></label>
                         </div>
@@ -91,10 +85,8 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                         id="password"
                         name="password"
                         class="form-control<?= $invalid('password') ?>"
-                        minlength="8"
                         autocomplete="new-password"
                         <?= $ariaInvalid('password') ?>
-                        required
                     >
                 </div>
 
@@ -105,10 +97,8 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                         id="password_confirm"
                         name="password_confirm"
                         class="form-control<?= $invalid('password_confirm') ?>"
-                        minlength="8"
                         autocomplete="new-password"
                         <?= $ariaInvalid('password_confirm') ?>
-                        required
                     >
                 </div>
             </div>

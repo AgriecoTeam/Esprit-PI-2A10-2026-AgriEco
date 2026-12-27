@@ -477,6 +477,25 @@ switch ($action) {
         redirect('chat', $cid > 0 ? ['conversation_id' => $cid] : []);
         break;
 
+    case 'chat_edit_message':
+        $authController->requireAuth();
+        if (!$isPost) {
+            redirect('chat');
+        }
+        $msgId = (int) (filter_var($post['message_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+        $result = $messageController->editMessage($msgId, $post);
+        if ($authController->isAjaxRequest()) {
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode($result);
+            exit;
+        }
+        if (!$result['success']) {
+            setFlash('error', flattenErrors($result['errors']));
+        }
+        $cid = (int) ($result['conversation_id'] ?? 0);
+        redirect('chat', $cid > 0 ? ['conversation_id' => $cid] : []);
+        break;
+
     case 'chat_widget_data':
         $authController->requireAuth();
         $me = (int) $_SESSION['user_id'];

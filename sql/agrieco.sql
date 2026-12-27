@@ -29,6 +29,7 @@ VALUES (
 CREATE TABLE IF NOT EXISTS posts (
     id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL,
+    group_id INT NULL,
     original_content TEXT NOT NULL,
     display_content TEXT NOT NULL,
     moderation_status ENUM('published','pending','masked','deleted') NOT NULL DEFAULT 'published',
@@ -37,6 +38,7 @@ CREATE TABLE IF NOT EXISTS posts (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX idx_posts_user (user_id),
+    INDEX idx_posts_group (group_id),
     INDEX idx_posts_status_created (moderation_status, created_at),
     CONSTRAINT fk_posts_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     CONSTRAINT fk_posts_moderator FOREIGN KEY (moderated_by) REFERENCES users(id) ON DELETE SET NULL
@@ -71,20 +73,27 @@ CREATE TABLE IF NOT EXISTS comments (
     user_id INT NOT NULL,
     original_content TEXT NOT NULL,
     display_content TEXT NOT NULL,
+    is_edited TINYINT(1) NOT NULL DEFAULT 0,
+    edited_at DATETIME NULL,
     moderation_status ENUM('published','pending','masked','deleted') NOT NULL DEFAULT 'published',
+    is_masked TINYINT(1) NOT NULL DEFAULT 0,
     moderated_by INT NULL,
     moderated_at DATETIME NULL,
+    deleted_by INT NULL,
+    deleted_at DATETIME NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_comments_post_status (post_id, moderation_status),
     CONSTRAINT fk_comments_post FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE,
     CONSTRAINT fk_comments_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-    CONSTRAINT fk_comments_moderator FOREIGN KEY (moderated_by) REFERENCES users(id) ON DELETE SET NULL
+    CONSTRAINT fk_comments_moderator FOREIGN KEY (moderated_by) REFERENCES users(id) ON DELETE SET NULL,
+    CONSTRAINT fk_comments_deleted_by FOREIGN KEY (deleted_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS post_shares (
     id INT AUTO_INCREMENT PRIMARY KEY,
     post_id INT NOT NULL,
     user_id INT NOT NULL,
+    visibility ENUM('public','private') NOT NULL DEFAULT 'public',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_post_user_share (post_id, user_id),
     INDEX idx_shares_post (post_id),
@@ -122,10 +131,14 @@ CREATE TABLE IF NOT EXISTS messages (
     sender_id INT NOT NULL,
     content TEXT NOT NULL,
     is_read TINYINT(1) NOT NULL DEFAULT 0,
+    is_deleted TINYINT(1) NOT NULL DEFAULT 0,
+    deleted_at DATETIME NULL,
+    deleted_by INT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_messages_conv_created (conversation_id, created_at),
     CONSTRAINT fk_messages_conv FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE,
-    CONSTRAINT fk_messages_sender FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE CASCADE
+    CONSTRAINT fk_messages_sender FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_messages_deleted_by FOREIGN KEY (deleted_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS prohibited_words (

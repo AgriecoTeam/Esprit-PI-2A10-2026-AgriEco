@@ -23,6 +23,17 @@ require __DIR__ . '/partials/navbar.php';
     <?= $content ?? '' ?>
 </main>
 
+<!-- Post Detail Modal (bigger view with reactions, comments, shares down below) -->
+<div class="agri-modal-backdrop hidden" id="post-detail-modal" role="dialog" aria-modal="true" aria-labelledby="post-detail-modal-title">
+    <div class="agri-modal agri-modal-lg card">
+        <div class="agri-modal-head">
+            <h3 id="post-detail-modal-title" class="mb-0">Post</h3>
+            <button type="button" class="btn-icon-muted js-close-post-modal" aria-label="Close">&times;</button>
+        </div>
+        <div id="post-detail-modal-body" class="post-detail-modal-body"></div>
+    </div>
+</div>
+
 <?php if ($layoutLoggedIn): ?>
     <!-- Share Confirmation Modal -->
     <div class="agri-modal-backdrop hidden" id="share-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="share-modal-title">
@@ -69,7 +80,7 @@ require __DIR__ . '/partials/navbar.php';
                     <h3 id="report-modal-title" class="mb-0">(!) Report a Problem</h3>
                     <button type="button" class="btn-icon-muted js-close-report-modal" aria-label="Close">&times;</button>
                 </div>
-                <form method="post" action="<?= BASE_URL ?>/index.php?action=report_submit" enctype="multipart/form-data">
+                <form method="post" action="<?= BASE_URL ?>/index.php?action=report_submit" enctype="multipart/form-data" novalidate data-validate-form="report_submit">
                     <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
                     <div class="form-group">
                         <label for="report-category">Problem Type</label>
@@ -83,11 +94,11 @@ require __DIR__ . '/partials/navbar.php';
                     </div>
                     <div class="form-group">
                         <label for="report-subject">Subject</label>
-                        <input type="text" id="report-subject" name="subject" class="form-control" maxlength="150" required placeholder="Brief summary of the issue">
+                        <input type="text" id="report-subject" name="subject" class="form-control" placeholder="Brief summary of the issue">
                     </div>
                     <div class="form-group">
                         <label for="report-description">Description</label>
-                        <textarea id="report-description" name="description" class="form-control" rows="4" maxlength="3000" required placeholder="Describe what happened..."></textarea>
+                        <textarea id="report-description" name="description" class="form-control" rows="4" placeholder="Describe what happened..."></textarea>
                     </div>
                     <div class="form-group">
                         <label for="report-attachment">Screenshot or Attachment (optional, JPG/PNG/WEBP/PDF)</label>
@@ -128,8 +139,8 @@ require __DIR__ . '/partials/navbar.php';
                 <div id="messenger-thread-pane" class="hidden">
                     <div id="messenger-messages" class="messenger-messages"></div>
                     <?php if ($layoutCanWrite): ?>
-                        <form id="messenger-send-form" class="messenger-input-row">
-                            <input type="text" id="messenger-input" class="form-control form-control-sm" placeholder="Type a message..." maxlength="2000" autocomplete="off" required>
+                        <form id="messenger-send-form" class="messenger-input-row" novalidate data-validate-form="messenger_send">
+                            <input type="text" id="messenger-input" class="form-control form-control-sm" placeholder="Type a message..." autocomplete="off">
                             <button type="submit" class="btn btn-primary btn-sm">Send</button>
                         </form>
                     <?php endif; ?>

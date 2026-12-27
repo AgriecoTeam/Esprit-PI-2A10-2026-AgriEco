@@ -96,147 +96,213 @@
         });
     }
 
-    // Reactions: AJAX toggle
-    document.querySelectorAll('.js-react-form').forEach(function (form) {
-        form.addEventListener('submit', function (e) {
-            e.preventDefault();
-            const postId = form.getAttribute('data-post-id');
-            const fd = new FormData(form);
-            fetch(form.action, {
-                method: 'POST',
-                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
-                body: fd
-            })
-            .then(function (r) { return r.json(); })
-            .then(function (data) {
-                if (data.redirect) {
-                    window.location.href = data.redirect;
-                    return;
-                }
-                if (!data.success) return;
-                const totalEl = document.querySelector('.js-reaction-total[data-post-id="' + postId + '"]');
-                if (totalEl) totalEl.textContent = String(data.total_reactions);
-                const emojiEl = document.querySelector('.js-user-reaction-emoji[data-post-id="' + postId + '"]');
-                const labelEl = document.querySelector('.js-user-reaction-label[data-post-id="' + postId + '"]');
-                const trigger = document.querySelector('.js-reaction-trigger[data-post-id="' + postId + '"]');
-                const rType = data.user_reaction;
+    // Reactions: AJAX toggle (delegated so feed + post modal both work)
+    document.addEventListener('submit', function (e) {
+        const form = e.target;
+        if (!(form instanceof HTMLFormElement) || !form.classList.contains('js-react-form')) return;
+        e.preventDefault();
+        const postId = form.getAttribute('data-post-id');
+        const fd = new FormData(form);
+        fetch(form.action, {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+            body: fd
+        })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+            if (data.redirect) {
+                window.location.href = data.redirect;
+                return;
+            }
+            if (!data.success) return;
+            document.querySelectorAll('.js-reaction-total[data-post-id="' + postId + '"]').forEach(function (el) {
+                el.textContent = String(data.total_reactions);
+            });
+            const rType = data.user_reaction;
+            document.querySelectorAll('.js-user-reaction-emoji[data-post-id="' + postId + '"]').forEach(function (el) {
+                el.textContent = (rType && REACTIONS[rType]) ? REACTIONS[rType].emoji : '👍';
+            });
+            document.querySelectorAll('.js-user-reaction-label[data-post-id="' + postId + '"]').forEach(function (el) {
+                el.textContent = (rType && REACTIONS[rType]) ? REACTIONS[rType].label : 'React';
+            });
+            document.querySelectorAll('.js-reaction-trigger[data-post-id="' + postId + '"]').forEach(function (el) {
                 if (rType && REACTIONS[rType]) {
-                    if (emojiEl) emojiEl.textContent = REACTIONS[rType].emoji;
-                    if (labelEl) labelEl.textContent = REACTIONS[rType].label;
-                    if (trigger) trigger.classList.add('is-reacted');
+                    el.classList.add('is-reacted');
                 } else {
-                    if (emojiEl) emojiEl.textContent = '👍';
-                    if (labelEl) labelEl.textContent = 'React';
-                    if (trigger) trigger.classList.remove('is-reacted');
+                    el.classList.remove('is-reacted');
                 }
-            })
-            .catch(function () { form.submit(); });
-        });
+            });
+        })
+        .catch(function () { form.submit(); });
     });
 
-    // Reactors drawer
-    document.querySelectorAll('.js-open-reactors').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            const drawer = document.getElementById('reactors-' + btn.getAttribute('data-post-id'));
+    // Reactors drawer & Comment actions (delegated)
+    document.addEventListener('click', function (e) {
+        const openReactors = e.target.closest('.js-open-reactors');
+        if (openReactors) {
+            const card = openReactors.closest('.post-card');
+            const drawer = card ? card.querySelector('.reactors-drawer') : document.getElementById('reactors-' + openReactors.getAttribute('data-post-id'));
             if (drawer) drawer.classList.toggle('hidden');
-        });
-    });
-    document.querySelectorAll('.js-close-reactors').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            const drawer = document.getElementById('reactors-' + btn.getAttribute('data-post-id'));
+            return;
+        }
+        const closeReactors = e.target.closest('.js-close-reactors');
+        if (closeReactors) {
+            const drawer = closeReactors.closest('.reactors-drawer') || document.getElementById('reactors-' + closeReactors.getAttribute('data-post-id'));
             if (drawer) drawer.classList.add('hidden');
-        });
-    });
-
-    // Comments: focus, edit toggle, masked comments toggle, AJAX add
-    document.querySelectorAll('.js-focus-comment').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            const input = document.getElementById('comment-input-' + btn.getAttribute('data-post-id'));
+            return;
+        }
+        const focusComment = e.target.closest('.js-focus-comment');
+        if (focusComment) {
+            const card = focusComment.closest('.post-card');
+            const input = card ? card.querySelector('.js-comment-form input[name="content"]') : document.getElementById('comment-input-' + focusComment.getAttribute('data-post-id'));
             if (input) input.focus();
-        });
-    });
-
-    document.querySelectorAll('.js-edit-comment-btn').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            const cid = btn.getAttribute('data-comment-id');
-            const txt = document.getElementById('comment-text-' + cid);
-            const frm = document.getElementById('comment-edit-form-' + cid);
-            if (txt) txt.classList.add('hidden');
-            if (frm) frm.classList.remove('hidden');
-        });
-    });
-    document.querySelectorAll('.js-cancel-edit-comment').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            const cid = btn.getAttribute('data-comment-id');
-            const txt = document.getElementById('comment-text-' + cid);
-            const frm = document.getElementById('comment-edit-form-' + cid);
-            if (frm) frm.classList.add('hidden');
-            if (txt) txt.classList.remove('hidden');
-        });
-    });
-
-    document.querySelectorAll('.js-toggle-masked').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            const pid = btn.getAttribute('data-post-id');
-            const list = document.getElementById('masked-comments-' + pid);
+            return;
+        }
+        const commentMenuToggle = e.target.closest('.js-comment-menu-toggle');
+        if (commentMenuToggle) {
+            e.stopPropagation();
+            const wrap = commentMenuToggle.closest('.comment-menu-wrap');
+            const dropdown = wrap ? wrap.querySelector('.comment-menu-dropdown') : null;
+            const willOpen = dropdown ? dropdown.classList.contains('hidden') : false;
+            document.querySelectorAll('.comment-menu-dropdown, .msg-menu-dropdown').forEach(function (d) {
+                d.classList.add('hidden');
+            });
+            document.querySelectorAll('.js-comment-menu-toggle, .js-msg-menu-toggle').forEach(function (b) {
+                b.setAttribute('aria-expanded', 'false');
+            });
+            if (dropdown && willOpen) {
+                dropdown.classList.remove('hidden');
+                commentMenuToggle.setAttribute('aria-expanded', 'true');
+            }
+            return;
+        }
+        const editCommentBtn = e.target.closest('.js-edit-comment-btn');
+        if (editCommentBtn) {
+            const dropdown = editCommentBtn.closest('.comment-menu-dropdown');
+            if (dropdown) dropdown.classList.add('hidden');
+            const item = editCommentBtn.closest('.comment-item');
+            const toggle = item ? item.querySelector('.js-comment-menu-toggle') : null;
+            if (toggle) toggle.setAttribute('aria-expanded', 'false');
+            const commentBody = item ? item.querySelector('.comment-bubble') : null;
+            if (commentBody) {
+                const txt = commentBody.querySelector('.comment-text');
+                const frm = commentBody.querySelector('.comment-edit-form');
+                if (txt) txt.classList.add('hidden');
+                if (frm) {
+                    frm.classList.remove('hidden');
+                    const inp = frm.querySelector('input[name="content"]');
+                    if (inp) {
+                        inp.focus();
+                        inp.setSelectionRange(inp.value.length, inp.value.length);
+                    }
+                }
+            }
+            return;
+        }
+        const cancelEditBtn = e.target.closest('.js-cancel-edit-comment');
+        if (cancelEditBtn) {
+            const commentBody = cancelEditBtn.closest('.comment-bubble');
+            if (commentBody) {
+                const txt = commentBody.querySelector('.comment-text');
+                const frm = commentBody.querySelector('.comment-edit-form');
+                if (frm) frm.classList.add('hidden');
+                if (txt) txt.classList.remove('hidden');
+            }
+            return;
+        }
+        const toggleMasked = e.target.closest('.js-toggle-masked');
+        if (toggleMasked) {
+            const section = toggleMasked.closest('.masked-comments-section');
+            const list = section ? section.querySelector('.masked-comments-list') : document.getElementById('masked-comments-' + toggleMasked.getAttribute('data-post-id'));
             if (list) list.classList.toggle('hidden');
-        });
+            return;
+        }
     });
 
-    document.querySelectorAll('.js-comment-form').forEach(function (form) {
-        form.addEventListener('submit', function (e) {
-            e.preventDefault();
-            const postId = form.getAttribute('data-post-id');
-            const input = document.getElementById('comment-input-' + postId);
-            const fd = new FormData(form);
-            fetch(form.action, {
-                method: 'POST',
-                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
-                body: fd
-            })
-            .then(function (r) { return r.json(); })
-            .then(function (data) {
-                if (data.redirect) {
-                    window.location.href = data.redirect;
-                    return;
-                }
-                if (!data.success) {
-                    showToast('Could not post comment.');
-                    return;
-                }
-                if (input) input.value = '';
-                if (data.moderation_status === 'pending') {
-                    showToast('Comment sent for moderator review.');
-                    return;
-                }
-                if (data.is_masked) {
-                    showToast('Your comment contained prohibited words and was placed in masked comments.');
-                    setTimeout(function () { window.location.reload(); }, 900);
-                    return;
-                }
-                const list = document.getElementById('comments-list-' + postId);
-                if (list) {
-                    const item = document.createElement('div');
-                    item.className = 'comment-item';
-                    const name = escapeHtml(data.author_name || 'User');
-                    const initial = escapeHtml((data.author_name || 'U').charAt(0).toUpperCase());
-                    item.innerHTML =
-                        '<span class="avatar avatar-sm avatar-fallback">' + initial + '</span>' +
-                        '<div class="comment-bubble">' +
-                        '<div class="comment-meta"><strong>' + name + '</strong><span class="comment-time">Just now</span></div>' +
-                        '<p class="comment-text">' + escapeHtml(data.display_content || '') + '</p>' +
-                        '</div>';
-                    list.appendChild(item);
-                }
-                const countEl = document.querySelector('.js-comment-count[data-post-id="' + postId + '"]');
-                if (countEl) {
-                    const num = parseInt(countEl.textContent, 10) || 0;
-                    const next = num + 1;
-                    countEl.textContent = next + (next === 1 ? ' comment' : ' comments');
-                }
-            })
-            .catch(function () { form.submit(); });
-        });
+    // Comments: AJAX add (delegated)
+    document.addEventListener('submit', function (e) {
+        const form = e.target;
+        if (!(form instanceof HTMLFormElement) || !form.classList.contains('js-comment-form')) return;
+        e.preventDefault();
+        const postId = form.getAttribute('data-post-id');
+        const input = form.querySelector('input[name="content"]');
+        const fd = new FormData(form);
+        fetch(form.action, {
+            method: 'POST',
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+            body: fd
+        })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+            if (data.redirect) {
+                window.location.href = data.redirect;
+                return;
+            }
+            if (!data.success) {
+                showToast('Could not post comment.');
+                return;
+            }
+            if (input) input.value = '';
+            if (data.moderation_status === 'pending') {
+                showToast('Comment sent for moderator review.');
+                return;
+            }
+            if (data.is_masked) {
+                showToast('Your comment contained prohibited words and was placed in masked comments.');
+                setTimeout(function () { window.location.reload(); }, 900);
+                return;
+            }
+            const name = escapeHtml(data.author_name || 'User');
+            const initial = escapeHtml((data.author_name || 'U').charAt(0).toUpperCase());
+            const commentId = parseInt(data.comment_id || '0', 10);
+            const rawDisplay = String(data.display_content || '');
+            const csrfInput = form.querySelector('input[name="csrf_token"]');
+            const commentCsrf = escapeHtml(csrfInput ? csrfInput.value : '');
+            const baseAction = escapeHtml(form.action.split('?')[0]);
+            const dotsSvg = '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="13" cy="8" r="1.5"/></svg>';
+            const editFormHtml = commentId > 0
+                ? '<form method="post" action="' + baseAction + '?action=comment_edit" class="comment-edit-form hidden" id="comment-edit-form-' + commentId + '" novalidate data-validate-form="comment">' +
+                  '<input type="hidden" name="csrf_token" value="' + commentCsrf + '">' +
+                  '<input type="hidden" name="comment_id" value="' + commentId + '">' +
+                  '<input type="text" name="content" class="form-control form-control-sm" value="' + escapeHtml(rawDisplay) + '">' +
+                  '<button type="submit" class="btn btn-primary btn-sm">Save</button>' +
+                  '<button type="button" class="btn btn-secondary btn-sm js-cancel-edit-comment" data-comment-id="' + commentId + '">Cancel</button>' +
+                  '</form>'
+                : '';
+            const menuHtml = commentId > 0
+                ? '<div class="msg-menu-wrap comment-menu-wrap">' +
+                  '<button type="button" class="msg-menu-btn comment-menu-btn js-comment-menu-toggle" aria-label="Comment options" aria-expanded="false" title="Comment options">' + dotsSvg + '</button>' +
+                  '<div class="msg-menu-dropdown comment-menu-dropdown hidden">' +
+                  '<button type="button" class="msg-menu-item js-edit-comment-btn" data-comment-id="' + commentId + '">Edit</button>' +
+                  '<form method="post" action="' + baseAction + '?action=comment_delete" class="comment-menu-delete-form">' +
+                  '<input type="hidden" name="csrf_token" value="' + commentCsrf + '">' +
+                  '<input type="hidden" name="comment_id" value="' + commentId + '">' +
+                  '<button type="submit" class="msg-menu-item msg-menu-item-danger">Delete</button>' +
+                  '</form>' +
+                  '</div></div>'
+                : '';
+            const itemHtml =
+                '<span class="avatar avatar-sm avatar-fallback">' + initial + '</span>' +
+                '<div class="comment-bubble">' +
+                '<div class="comment-meta"><strong>' + name + '</strong><span class="comment-time">Just now</span></div>' +
+                '<p class="comment-text">' + escapeHtml(rawDisplay) + '</p>' +
+                editFormHtml +
+                '</div>' +
+                menuHtml;
+            document.querySelectorAll('.post-card[data-post-id="' + postId + '"] .comments-list').forEach(function (list) {
+                const item = document.createElement('div');
+                item.className = 'comment-item';
+                if (commentId > 0) item.id = 'comment-' + commentId;
+                item.innerHTML = itemHtml;
+                list.appendChild(item);
+            });
+            document.querySelectorAll('.js-comment-count[data-post-id="' + postId + '"]').forEach(function (countEl) {
+                const num = parseInt(countEl.textContent, 10) || 0;
+                const next = num + 1;
+                countEl.textContent = next + (next === 1 ? ' comment' : ' comments');
+            });
+        })
+        .catch(function () { form.submit(); });
     });
 
     // Share Confirmation Modal
@@ -244,17 +310,17 @@
     const shareForm = document.getElementById('share-confirm-form');
     const sharePostIdInput = document.getElementById('share-modal-post-id');
 
-    document.querySelectorAll('.js-open-share-modal').forEach(function (btn) {
-        btn.addEventListener('click', function () {
+    document.addEventListener('click', function (e) {
+        const openShare = e.target.closest('.js-open-share-modal');
+        if (openShare) {
             if (!shareModal || !sharePostIdInput) return;
-            sharePostIdInput.value = btn.getAttribute('data-post-id') || '';
+            sharePostIdInput.value = openShare.getAttribute('data-post-id') || '';
             shareModal.classList.remove('hidden');
-        });
-    });
-    document.querySelectorAll('.js-close-share-modal').forEach(function (btn) {
-        btn.addEventListener('click', function () {
+            return;
+        }
+        if (e.target.closest('.js-close-share-modal')) {
             if (shareModal) shareModal.classList.add('hidden');
-        });
+        }
     });
 
     if (shareForm) {
@@ -278,11 +344,10 @@
                     showToast('Could not share post.');
                     return;
                 }
-                const countEl = document.querySelector('.js-share-count[data-post-id="' + postId + '"]');
-                if (countEl) {
+                document.querySelectorAll('.js-share-count[data-post-id="' + postId + '"]').forEach(function (countEl) {
                     const n = data.share_count;
                     countEl.textContent = n + (n === 1 ? ' share' : ' shares');
-                }
+                });
                 if (data.visibility === 'private') {
                     showToast('Saved as a private share on your profile.');
                 } else {
@@ -294,6 +359,49 @@
                 }
             })
             .catch(function () { shareForm.submit(); });
+        });
+    }
+
+    // Post Detail Modal (click a post in feed or profile to open bigger with react/comments/shares down below)
+    const postDetailModal = document.getElementById('post-detail-modal');
+    const postDetailBody = document.getElementById('post-detail-modal-body');
+    const postDetailTitle = document.getElementById('post-detail-modal-title');
+
+    function closePostDetailModal() {
+        if (postDetailModal) postDetailModal.classList.add('hidden');
+        if (postDetailBody) postDetailBody.innerHTML = '';
+    }
+
+    if (postDetailModal && postDetailBody) {
+        document.addEventListener('click', function (e) {
+            if (e.target.closest('.js-close-post-modal') || e.target === postDetailModal) {
+                closePostDetailModal();
+                return;
+            }
+            const card = e.target.closest('.post-card');
+            if (!card || card.closest('#post-detail-modal')) return;
+            // Ignore clicks on links, buttons, inputs, forms, or interactive drawers
+            if (e.target.closest('a, button, input, textarea, select, label, form, .reaction-picker, .post-actions, .post-comments, .reactors-drawer')) {
+                return;
+            }
+            const clone = card.cloneNode(true);
+            clone.removeAttribute('id');
+            clone.querySelectorAll('[id]').forEach(function (el) {
+                el.id = 'modal-' + el.id;
+            });
+            const authorStrong = card.querySelector('.post-author-name strong');
+            if (postDetailTitle) {
+                postDetailTitle.textContent = authorStrong ? authorStrong.textContent + "'s Post" : 'Post';
+            }
+            postDetailBody.innerHTML = '';
+            postDetailBody.appendChild(clone);
+            postDetailModal.classList.remove('hidden');
+        });
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && !postDetailModal.classList.contains('hidden')) {
+                closePostDetailModal();
+            }
         });
     }
 
@@ -310,6 +418,188 @@
         });
     });
 
+    const THREE_DOTS_SVG = '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="8" cy="3" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="8" cy="13" r="1.5"/></svg>';
+
+    function buildMessageBubbleHtml(m, isMine, includeAvatar) {
+        const isDel = parseInt(m.is_deleted || '0', 10) === 1;
+        const msgId = parseInt(m.id, 10);
+        const sName = escapeHtml(m.full_name || m.username || 'User');
+        const initial = escapeHtml((m.full_name || m.username || 'U').charAt(0).toUpperCase());
+        let avatarHtml = '';
+        if (includeAvatar && !isMine) {
+            if (m.avatar) {
+                avatarHtml = '<img class="avatar avatar-sm" src="' + escapeHtml(String(m.avatar).replace(/^\/+/, '')) + '" alt="' + sName + '">';
+            } else {
+                avatarHtml = '<span class="avatar avatar-sm avatar-fallback">' + initial + '</span>';
+            }
+        }
+        const senderLabel = includeAvatar ? (sName + ' · ' + escapeHtml(m.created_at)) : escapeHtml(m.created_at);
+        const menuHtml = (isMine && !isDel)
+            ? '<div class="msg-menu-wrap">' +
+                '<button type="button" class="msg-menu-btn js-msg-menu-toggle" aria-label="Message options" aria-expanded="false" title="Message options">' + THREE_DOTS_SVG + '</button>' +
+                '<div class="msg-menu-dropdown hidden">' +
+                    '<button type="button" class="msg-menu-item js-msg-edit-open" data-msg-id="' + msgId + '">Edit</button>' +
+                    '<button type="button" class="msg-menu-item msg-menu-item-danger js-msg-delete-btn" data-msg-id="' + msgId + '">Delete</button>' +
+                '</div>' +
+              '</div>'
+            : '';
+        const bodyHtml = isDel ? '<em>' + escapeHtml(m.content) + '</em>' : escapeHtml(m.content).replace(/\n/g, '<br>');
+        return '<div class="chat-bubble-row' + (isMine ? ' mine' : '') + '" data-message-id="' + msgId + '">' +
+            avatarHtml +
+            '<div class="chat-bubble' + (isDel ? ' chat-bubble-deleted' : '') + '">' +
+                '<div class="chat-bubble-head">' +
+                    '<div class="chat-bubble-sender">' + senderLabel + '</div>' +
+                    menuHtml +
+                '</div>' +
+                '<p class="mb-0 js-msg-text">' + bodyHtml + '</p>' +
+            '</div></div>';
+    }
+
+    function isMessageMenuOrEditOpen(container) {
+        if (!container) return false;
+        return Boolean(container.querySelector('.msg-menu-dropdown:not(.hidden), .js-msg-edit-form'));
+    }
+
+    function bindMessageMenuContainer(container, getCsrf, refreshFn) {
+        if (!container) return;
+
+        container.addEventListener('click', function (e) {
+            const toggleBtn = e.target.closest('.js-msg-menu-toggle');
+            if (toggleBtn) {
+                e.stopPropagation();
+                const wrap = toggleBtn.closest('.msg-menu-wrap');
+                const dropdown = wrap ? wrap.querySelector('.msg-menu-dropdown') : null;
+                const willOpen = dropdown ? dropdown.classList.contains('hidden') : false;
+                document.querySelectorAll('.msg-menu-dropdown').forEach(function (d) {
+                    d.classList.add('hidden');
+                });
+                document.querySelectorAll('.js-msg-menu-toggle').forEach(function (b) {
+                    b.setAttribute('aria-expanded', 'false');
+                });
+                if (dropdown && willOpen) {
+                    dropdown.classList.remove('hidden');
+                    toggleBtn.setAttribute('aria-expanded', 'true');
+                }
+                return;
+            }
+
+            const editOpenBtn = e.target.closest('.js-msg-edit-open');
+            if (editOpenBtn) {
+                const msgId = editOpenBtn.getAttribute('data-msg-id');
+                const bubble = editOpenBtn.closest('.chat-bubble');
+                const dropdown = editOpenBtn.closest('.msg-menu-dropdown');
+                if (dropdown) dropdown.classList.add('hidden');
+                if (!bubble) return;
+                const textEl = bubble.querySelector('.js-msg-text');
+                if (!textEl || bubble.querySelector('.js-msg-edit-form')) return;
+
+                const currentText = textEl.innerText || textEl.textContent || '';
+                textEl.classList.add('hidden');
+
+                const form = document.createElement('form');
+                form.className = 'msg-edit-form js-msg-edit-form';
+                form.setAttribute('data-msg-id', msgId);
+                form.setAttribute('novalidate', 'novalidate');
+                form.innerHTML =
+                    '<input type="text" name="content" class="form-control form-control-sm" value="' + escapeHtml(currentText.trim()) + '" autocomplete="off">' +
+                    '<button type="submit" class="btn btn-primary btn-sm">Save</button>' +
+                    '<button type="button" class="btn btn-secondary btn-sm js-msg-edit-cancel">Cancel</button>';
+                bubble.appendChild(form);
+                const inp = form.querySelector('input[name="content"]');
+                if (inp) {
+                    inp.focus();
+                    inp.setSelectionRange(inp.value.length, inp.value.length);
+                }
+                return;
+            }
+
+            const cancelBtn = e.target.closest('.js-msg-edit-cancel');
+            if (cancelBtn) {
+                const bubble = cancelBtn.closest('.chat-bubble');
+                const form = cancelBtn.closest('.js-msg-edit-form');
+                if (form) form.remove();
+                if (bubble) {
+                    const textEl = bubble.querySelector('.js-msg-text');
+                    if (textEl) textEl.classList.remove('hidden');
+                }
+                return;
+            }
+
+            const delBtn = e.target.closest('.js-msg-delete-btn');
+            if (delBtn) {
+                const msgId = delBtn.getAttribute('data-msg-id');
+                const dropdown = delBtn.closest('.msg-menu-dropdown');
+                if (dropdown) dropdown.classList.add('hidden');
+                const fd = new FormData();
+                fd.append('csrf_token', getCsrf());
+                fd.append('message_id', msgId);
+                fetch('index.php?action=chat_delete_message', {
+                    method: 'POST',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                    body: fd
+                })
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    if (data && data.success) {
+                        refreshFn();
+                    } else {
+                        showToast('Could not delete message.');
+                    }
+                })
+                .catch(function () { showToast('Could not delete message.'); });
+            }
+        });
+
+        container.addEventListener('submit', function (e) {
+            const form = e.target;
+            if (!(form instanceof HTMLFormElement) || !form.classList.contains('js-msg-edit-form')) return;
+            e.preventDefault();
+            const msgId = form.getAttribute('data-msg-id');
+            const inp = form.querySelector('input[name="content"]');
+            const newText = inp ? inp.value.trim() : '';
+            if (newText === '') {
+                showToast('Message cannot be empty.');
+                if (inp) inp.focus();
+                return;
+            }
+            if (newText.length > 2000) {
+                showToast('Message cannot exceed 2000 characters.');
+                if (inp) inp.focus();
+                return;
+            }
+            const fd = new FormData();
+            fd.append('csrf_token', getCsrf());
+            fd.append('message_id', msgId);
+            fd.append('content', newText);
+            fetch('index.php?action=chat_edit_message', {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                body: fd
+            })
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                if (data && data.success) {
+                    form.remove();
+                    refreshFn();
+                } else {
+                    showToast('Could not update message.');
+                }
+            })
+            .catch(function () { showToast('Could not update message.'); });
+        });
+    }
+
+    document.addEventListener('click', function (e) {
+        if (!e.target.closest('.msg-menu-wrap') && !e.target.closest('.comment-menu-wrap')) {
+            document.querySelectorAll('.msg-menu-dropdown, .comment-menu-dropdown').forEach(function (d) {
+                d.classList.add('hidden');
+            });
+            document.querySelectorAll('.js-msg-menu-toggle, .js-comment-menu-toggle').forEach(function (b) {
+                b.setAttribute('aria-expanded', 'false');
+            });
+        }
+    });
+
     // Dedicated Chat Page polling
     const chatMessages = document.getElementById('chat-messages');
     const chatForm = document.getElementById('chat-send-form');
@@ -318,26 +608,26 @@
         chatMessages.scrollTop = chatMessages.scrollHeight;
         const convId = chatMessages.getAttribute('data-conversation-id');
         const currentUserId = parseInt(chatMessages.getAttribute('data-current-user-id') || '0', 10);
+        const pageCsrf = chatMessages.getAttribute('data-csrf') || '';
 
         function renderPageMessages(messages) {
             if (!Array.isArray(messages)) return;
             const atBottom = chatMessages.scrollHeight - chatMessages.scrollTop - chatMessages.clientHeight < 60;
             chatMessages.innerHTML = messages.map(function (m) {
                 const isMine = parseInt(m.sender_id, 10) === currentUserId;
-                const isDel = parseInt(m.is_deleted || '0', 10) === 1;
-                const sName = escapeHtml(m.full_name || m.username || 'User');
-                const initial = escapeHtml((m.full_name || m.username || 'U').charAt(0).toUpperCase());
-                const avatarHtml = isMine ? '' : '<span class="avatar avatar-sm avatar-fallback">' + initial + '</span>';
-                const body = isDel ? '<em>' + escapeHtml(m.content) + '</em>' : escapeHtml(m.content).replace(/\n/g, '<br>');
-                return '<div class="chat-bubble-row' + (isMine ? ' mine' : '') + '">' +
-                    avatarHtml +
-                    '<div class="chat-bubble' + (isDel ? ' chat-bubble-deleted' : '') + '">' +
-                    '<div class="chat-bubble-sender">' + sName + ' · ' + escapeHtml(m.created_at) + '</div>' +
-                    '<p class="mb-0">' + body + '</p>' +
-                    '</div></div>';
+                return buildMessageBubbleHtml(m, isMine, true);
             }).join('');
             if (atBottom) chatMessages.scrollTop = chatMessages.scrollHeight;
         }
+
+        function refreshPageMessages() {
+            fetch('index.php?action=chat_poll&conversation_id=' + encodeURIComponent(convId))
+                .then(function (r) { return r.json(); })
+                .then(function (p) { if (p.success) renderPageMessages(p.messages); })
+                .catch(function () {});
+        }
+
+        bindMessageMenuContainer(chatMessages, function () { return pageCsrf; }, refreshPageMessages);
 
         if (chatForm && chatInput) {
             chatForm.addEventListener('submit', function (e) {
@@ -352,18 +642,14 @@
                 .then(function (data) {
                     if (!data.success) return;
                     chatInput.value = '';
-                    fetch('index.php?action=chat_poll&conversation_id=' + encodeURIComponent(convId))
-                        .then(function (r) { return r.json(); })
-                        .then(function (p) { if (p.success) renderPageMessages(p.messages); });
+                    refreshPageMessages();
                 })
                 .catch(function () { chatForm.submit(); });
             });
         }
         setInterval(function () {
-            fetch('index.php?action=chat_poll&conversation_id=' + encodeURIComponent(convId))
-                .then(function (r) { return r.json(); })
-                .then(function (p) { if (p.success) renderPageMessages(p.messages); })
-                .catch(function () {});
+            if (isMessageMenuOrEditOpen(chatMessages)) return;
+            refreshPageMessages();
         }, 4000);
     }
 
@@ -460,31 +746,14 @@
                 if (!data.success || !Array.isArray(data.messages)) return;
                 msgListEl.innerHTML = data.messages.map(function (m) {
                     const isMine = parseInt(m.sender_id, 10) === me;
-                    const isDel = parseInt(m.is_deleted || '0', 10) === 1;
-                    const bodyHtml = isDel ? '<em>' + escapeHtml(m.content) + '</em>' : escapeHtml(m.content).replace(/\n/g, '<br>');
-                    const delBtn = (isMine && !isDel) ? '<button type="button" class="chat-msg-delete-btn js-widget-del-msg" data-msg-id="' + m.id + '">Delete</button>' : '';
-                    return '<div class="chat-bubble-row' + (isMine ? ' mine' : '') + '">' +
-                        '<div class="chat-bubble' + (isDel ? ' chat-bubble-deleted' : '') + '">' +
-                        '<div class="chat-bubble-sender">' + escapeHtml(m.created_at) + '</div>' +
-                        '<p class="mb-0">' + bodyHtml + '</p>' + delBtn +
-                        '</div></div>';
+                    return buildMessageBubbleHtml(m, isMine, false);
                 }).join('');
                 msgListEl.scrollTop = msgListEl.scrollHeight;
-                msgListEl.querySelectorAll('.js-widget-del-msg').forEach(function (btn) {
-                    btn.addEventListener('click', function () {
-                        const fd = new FormData();
-                        fd.append('csrf_token', csrf);
-                        fd.append('message_id', btn.getAttribute('data-msg-id'));
-                        fetch('index.php?action=chat_delete_message', {
-                            method: 'POST',
-                            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
-                            body: fd
-                        }).then(function () { pollThread(); });
-                    });
-                });
             })
             .catch(function () {});
         }
+
+        bindMessageMenuContainer(msgListEl, function () { return csrf; }, pollThread);
 
         if (launcher && win) {
             launcher.addEventListener('click', function () {
@@ -559,7 +828,9 @@
         setInterval(function () {
             if (win && !win.classList.contains('hidden')) {
                 if (activeConvId) {
-                    pollThread();
+                    if (!isMessageMenuOrEditOpen(msgListEl)) {
+                        pollThread();
+                    }
                 } else {
                     loadWidgetData();
                 }

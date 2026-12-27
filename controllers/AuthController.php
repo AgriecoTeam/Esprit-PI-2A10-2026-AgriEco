@@ -135,16 +135,6 @@ class AuthController
     public function requireAuth(?string $intendedUrl = null): void
     {
         if (!$this->isAuthenticated()) {
-            $safeTarget = $this->sanitizeRedirectTarget($intendedUrl);
-            if ($safeTarget === null && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
-                $query = (string) ($_SERVER['QUERY_STRING'] ?? '');
-                $candidate = $query !== '' ? 'index.php?' . $query : 'index.php?action=feed';
-                $safeTarget = $this->sanitizeRedirectTarget($candidate);
-            }
-            if ($safeTarget !== null) {
-                $_SESSION['redirect_after_login'] = $safeTarget;
-            }
-
             if ($this->isAjaxRequest()) {
                 http_response_code(401);
                 header('Content-Type: application/json; charset=utf-8');
@@ -154,6 +144,16 @@ class AuthController
                     'redirect' => $this->getLoginUrl(),
                 ]);
                 exit;
+            }
+
+            $safeTarget = $this->sanitizeRedirectTarget($intendedUrl);
+            if ($safeTarget === null && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+                $query = (string) ($_SERVER['QUERY_STRING'] ?? '');
+                $candidate = $query !== '' ? 'index.php?' . $query : 'index.php?action=feed';
+                $safeTarget = $this->sanitizeRedirectTarget($candidate);
+            }
+            if ($safeTarget !== null) {
+                $_SESSION['redirect_after_login'] = $safeTarget;
             }
 
             $_SESSION['flash'] = ['type' => 'warning', 'message' => 'Please log in to continue.'];

@@ -74,7 +74,7 @@ $invalid = static fn(string $field): string => isset($errors[$field]) ? ' is-inv
                 </div>
             <?php endif; ?>
 
-            <form method="post" action="<?= BASE_URL ?>/index.php?action=update_profile">
+            <form method="post" action="<?= BASE_URL ?>/index.php?action=update_profile" novalidate data-validate-form="update_profile">
                 <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
 
                 <div class="form-group">
@@ -85,23 +85,18 @@ $invalid = static fn(string $field): string => isset($errors[$field]) ? ' is-inv
                         name="username"
                         class="form-control<?= $invalid('username') ?>"
                         value="<?= $esc($old['username'] ?? $user->getUsername()) ?>"
-                        minlength="3"
-                        maxlength="50"
-                        pattern="[A-Za-z0-9_.\-]+"
-                        required
                     >
                 </div>
 
                 <div class="form-group">
                     <label for="edit-email">Email address</label>
                     <input
-                        type="email"
+                        type="text"
+                        inputmode="email"
                         id="edit-email"
                         name="email"
                         class="form-control<?= $invalid('email') ?>"
                         value="<?= $esc($old['email'] ?? $user->getEmail()) ?>"
-                        maxlength="150"
-                        required
                     >
                 </div>
 
@@ -112,7 +107,6 @@ $invalid = static fn(string $field): string => isset($errors[$field]) ? ' is-inv
                         id="edit-password"
                         name="password"
                         class="form-control<?= $invalid('password') ?>"
-                        minlength="8"
                         autocomplete="new-password"
                     >
                     <p class="form-hint">At least 8 characters, with an uppercase letter, a lowercase letter and a digit.</p>

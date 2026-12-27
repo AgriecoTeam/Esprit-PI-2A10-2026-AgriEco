@@ -18,12 +18,12 @@ $categories = GroupController::CATEGORIES;
             </div>
         <?php endif; ?>
 
-        <form method="post" action="<?= BASE_URL ?>/index.php?action=group_create" enctype="multipart/form-data">
+        <form method="post" action="<?= BASE_URL ?>/index.php?action=group_create" enctype="multipart/form-data" novalidate data-validate-form="group_create">
             <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
 
             <div class="form-group">
                 <label for="group-name">Group Name</label>
-                <input type="text" id="group-name" name="name" class="form-control" minlength="3" maxlength="120" value="<?= $esc($old['name']) ?>" required>
+                <input type="text" id="group-name" name="name" class="form-control" value="<?= $esc($old['name']) ?>">
             </div>
 
             <div class="form-row">
@@ -47,7 +47,7 @@ $categories = GroupController::CATEGORIES;
 
             <div class="form-group">
                 <label for="group-description">Description</label>
-                <textarea id="group-description" name="description" class="form-control" rows="4" maxlength="2000" required><?= $esc($old['description']) ?></textarea>
+                <textarea id="group-description" name="description" class="form-control" rows="4"><?= $esc($old['description']) ?></textarea>
             </div>
 
             <div class="form-group">
