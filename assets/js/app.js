@@ -249,6 +249,10 @@
                 modalWarning.textContent = 'Are you sure you want to permanently delete user "' + itemName + '"? This action cannot be undone.';
             } else if (entityType === 'category') {
                 modalWarning.textContent = 'Are you sure you want to permanently delete category "' + itemName + '"? This action cannot be undone.';
+            } else if (entityType === 'farm') {
+                modalWarning.textContent = 'Are you sure you want to permanently delete farm "' + itemName + '" and all its parcels? This action cannot be undone.';
+            } else if (entityType === 'parcel') {
+                modalWarning.textContent = 'Are you sure you want to permanently delete parcel "' + itemName + '"? This action cannot be undone.';
             } else {
                 modalWarning.textContent = 'Are you sure you want to permanently delete event "' + itemName + '"? This action cannot be undone.';
             }

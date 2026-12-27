@@ -22,7 +22,7 @@ class Database
         if (self::$connexion === null) {
             try {
                 self::$connexion = new PDO(
-                    'mysql:host=localhost;dbname=agrieco;charset=utf8mb4',
+			'mysql:host=localhost;dbname=agrieco_app;charset=utf8mb4',
                     'root',
                     '',
                     [

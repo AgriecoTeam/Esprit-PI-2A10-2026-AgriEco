@@ -87,6 +87,11 @@ $dockCategoryActions = ['categories', 'catalogue'];
           </a>
 
           <?php if ($dockRole === 'agriculteur'): ?>
+            <a class="ae-dock-item<?= str_starts_with($dockAction, 'exploitation_') || str_starts_with($dockAction, 'parcelle_') ? ' is-active' : '' ?>"
+               href="<?= BASE_URL ?>/index.php?action=exploitation_list" data-label="My Farms">
+              <span class="ae-dock-ic"><svg viewBox="0 0 24 24"><path d="M5 19c0-8 5-14 15-14 0 10-6 15-14 15"/><path d="M5 19c3-5 6-8 11-11"/></svg></span>
+              <span class="ae-dock-lbl ae-fade">My Farms</span>
+            </a>
             <a class="ae-dock-item<?= $dockAction === 'my_events' ? ' is-active' : '' ?>"
                href="<?= BASE_URL ?>/index.php?action=my_events" data-label="My Events">
               <span class="ae-dock-ic"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>

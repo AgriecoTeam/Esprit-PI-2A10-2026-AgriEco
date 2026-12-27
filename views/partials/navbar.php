@@ -40,6 +40,9 @@ $navAttrs = static function (string $page, string $extraClass = '') use ($curren
             <li><a <?= $navAttrs('home') ?> href="<?= BASE_URL ?>/index.php?action=home">Home</a></li>
             <li><a <?= $navAttrs('catalogue') ?> href="<?= BASE_URL ?>/index.php?action=products">Products</a></li>
             <li><a <?= $navAttrs('events') ?> href="<?= BASE_URL ?>/index.php?action=events">Events</a></li>
+            <?php if ($isFarmer): ?>
+                <li><a <?= $navAttrs('farms') ?> href="<?= BASE_URL ?>/index.php?action=exploitation_list">My Farms</a></li>
+            <?php endif; ?>
 
             <?php if ($isLoggedIn): ?>
                 <li><a <?= $navAttrs('dashboard') ?> href="<?= BASE_URL ?>/index.php?action=dashboard">Dashboard</a></li>
@@ -83,6 +86,7 @@ $navAttrs = static function (string $page, string $extraClass = '') use ($curren
                             <div class="nav-dropdown-sep"></div>
                             <a class="nav-dropdown-item" href="<?= BASE_URL ?>/index.php?action=categories">Manage Categories</a>
                             <a class="nav-dropdown-item" href="<?= BASE_URL ?>/index.php?action=users">Manage Users</a>
+                            <a class="nav-dropdown-item" href="<?= BASE_URL ?>/index.php?action=admin_exploitations">Manage Farms</a>
                             <a class="nav-dropdown-item" href="<?= BASE_URL ?>/index.php?action=admin_events">Moderate Events</a>
                         <?php endif; ?>
                         <div class="nav-dropdown-sep"></div>

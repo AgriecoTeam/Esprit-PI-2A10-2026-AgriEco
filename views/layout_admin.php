@@ -24,6 +24,8 @@ $boItems = [
     ['icon' => 'dollar', 'label' => 'Money',      'route' => 'admin_money',    'match' => ['admin_money'],    'exact' => false, 'badge' => (int) $boBadges['payments']],
     ['icon' => 'users',  'label' => 'Users',      'route' => 'users',          'match' => ['users'],          'exact' => false, 'badge' => 0],
     ['icon' => 'shield', 'label' => 'Moderation', 'route' => 'admin_events',   'match' => ['admin_event'],    'exact' => false, 'badge' => (int) $boBadges['moderation']],
+    ['icon' => 'leaf',   'label' => 'Farms',      'route' => 'admin_exploitations', 'match' => ['admin_exploitation'], 'exact' => false, 'badge' => 0],
+    ['icon' => 'check',  'label' => 'Parcels',    'route' => 'admin_parcelles',     'match' => ['admin_parcelle'],     'exact' => false, 'badge' => 0],
 ];
 $boSearchRoute = 'users';
 

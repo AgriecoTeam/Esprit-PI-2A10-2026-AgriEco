@@ -97,6 +97,7 @@ require_once __DIR__ . '/models/CategoryModel.php';
 require_once __DIR__ . '/models/ProductModel.php';
 require_once __DIR__ . '/controllers/CategoryController.php';
 require_once __DIR__ . '/controllers/ProductController.php';
+require_once __DIR__ . '/controllers/ExploitationController.php';
 
 date_default_timezone_set('Africa/Tunis');
 
@@ -178,6 +179,7 @@ try {
     $adminDashboardController = new AdminDashboardController($authController);
     $categoryController = new CategoryController();
     $productController = new ProductController();
+    $exploitationController = new ExploitationController($authController);
 } catch (RuntimeException $e) {
     http_response_code(500);
     exit('Service temporarily unavailable.');
@@ -1549,6 +1551,25 @@ switch ($action) {
             setFlash($result['success'] ? 'success' : 'error', $result['success'] ? 'Catégorie supprimée.' : flattenErrors($result['errors']));
         }
         redirect('categories');
+        break;
+
+    case 'exploitation_list':
+    case 'exploitation_add':
+    case 'exploitation_edit':
+    case 'exploitation_delete':
+    case 'parcelle_list':
+    case 'parcelle_add':
+    case 'parcelle_edit':
+    case 'parcelle_delete':
+    case 'admin_exploitations':
+    case 'admin_exploitation_add':
+    case 'admin_exploitation_edit':
+    case 'admin_exploitation_delete':
+    case 'admin_parcelles':
+    case 'admin_parcelle_add':
+    case 'admin_parcelle_edit':
+    case 'admin_parcelle_delete':
+        $exploitationController->handle($action, $post);
         break;
 
     default:
