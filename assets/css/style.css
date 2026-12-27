@@ -3912,3 +3912,11 @@ body.front-office .badge-role-association{background:#f0c27a;color:#1f2a10}
   body.front-office .nav-menu{gap:.05rem;flex-wrap:nowrap}
   body.front-office .nav-menu .nav-link{padding-left:.42rem;padding-right:.42rem;white-space:nowrap}
 }
+
+/* Menu admin : tous les modules visibles sans défiler, barre de défilement visible sur petit écran */
+@media (min-width:1000px) and (max-height:950px){
+  .bo .side-in{gap:10px}
+  .bo .side nav{flex:1;min-height:0;gap:4px;scrollbar-width:thin;scrollbar-color:rgba(149,213,178,.5) transparent}
+  .bo .side nav a.nav{flex-shrink:0;min-height:0;height:38px;padding-top:0;padding-bottom:0}
+  .bo .side .plan{padding-top:8px;padding-bottom:8px}
+}
