@@ -3922,3 +3922,11 @@ body.front-office .badge-role-association{background:#f0c27a;color:#1f2a10}
   .bo .side nav{overflow-x:hidden}
   .bo .side nav a.nav:hover{transform:none}
 }
+
+/* Barre d'icônes de gauche : toutes les icônes visibles sur un écran de portable */
+@media (min-width:1000px) and (max-height:900px){
+  body.front-office .ae-dock{--dock-scale:1}
+  body.front-office .ae-dock .ae-dock-nav{gap:3px}
+}
+@media (min-width:1000px) and (max-height:800px){body.front-office .ae-dock{--dock-scale:.92}}
+@media (min-width:1000px) and (max-height:735px){body.front-office .ae-dock{--dock-scale:.84}}
