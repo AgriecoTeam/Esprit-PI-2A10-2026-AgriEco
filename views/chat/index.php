@@ -11,9 +11,9 @@ $canWrite = $authController->canWrite();
         <aside class="chat-sidebar">
             <div class="chat-sidebar-head">
                 <h2 class="mb-1" style="font-size:1.25rem;">Messages</h2>
-                <form method="get" action="<?= BASE_URL ?>/index.php" class="flex gap-sm">
+                <form method="get" action="<?= BASE_URL ?>/index.php" class="flex gap-sm" novalidate data-validate-form="chat_start">
                     <input type="hidden" name="action" value="chat">
-                    <select name="user_id" class="form-control form-control-sm" required>
+                    <select name="user_id" class="form-control form-control-sm">
                         <option value="">Start a new chat...</option>
                         <?php foreach ($recipients as $rec): ?>
                             <?php $rName = ($rec['full_name'] ?? '') !== '' ? $rec['full_name'] : $rec['username']; ?>
@@ -81,7 +81,7 @@ $canWrite = $authController->canWrite();
                     </a>
                 </header>
 
-                <div class="chat-messages" id="chat-messages" data-conversation-id="<?= $convId ?>" data-current-user-id="<?= $me ?>">
+                <div class="chat-messages" id="chat-messages" data-conversation-id="<?= $convId ?>" data-current-user-id="<?= $me ?>" data-csrf="<?= $esc($csrfToken ?? '') ?>">
                     <?php if (empty($activeConversation['messages'])): ?>
                         <p class="text-muted text-center mt-3">Say hello to start the conversation!</p>
                     <?php else: ?>
@@ -93,8 +93,9 @@ $canWrite = $authController->canWrite();
                             $sInit = strtoupper(mb_substr((string) $sName, 0, 1, 'UTF-8'));
                             $mTs = strtotime((string) $msg['created_at']);
                             $mTime = $mTs !== false ? date('M j, H:i', $mTs) : (string) $msg['created_at'];
+                            $msgId = (int) $msg['id'];
                             ?>
-                            <div class="chat-bubble-row<?= $isMine ? ' mine' : '' ?>">
+                            <div class="chat-bubble-row<?= $isMine ? ' mine' : '' ?>" data-message-id="<?= $msgId ?>">
                                 <?php if (!$isMine): ?>
                                     <?php if ($sAvatar !== ''): ?>
                                         <img class="avatar avatar-sm" src="<?= $esc($sAvatar) ?>" alt="<?= $esc($sName) ?>">
@@ -103,15 +104,21 @@ $canWrite = $authController->canWrite();
                                     <?php endif; ?>
                                 <?php endif; ?>
                                 <div class="chat-bubble<?= !empty($msg['is_deleted']) ? ' chat-bubble-deleted' : '' ?>">
-                                    <div class="chat-bubble-sender"><?= $esc($sName) ?> · <?= $esc($mTime) ?></div>
-                                    <p class="mb-0"><?= !empty($msg['is_deleted']) ? '<em>' . $esc($msg['content']) . '</em>' : nl2br($esc($msg['content'])) ?></p>
-                                    <?php if ($isMine && empty($msg['is_deleted'])): ?>
-                                        <form method="post" action="<?= BASE_URL ?>/index.php?action=chat_delete_message" class="inline-form mt-1">
-                                            <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
-                                            <input type="hidden" name="message_id" value="<?= (int) $msg['id'] ?>">
-                                            <button type="submit" class="chat-msg-delete-btn">Delete</button>
-                                        </form>
-                                    <?php endif; ?>
+                                    <div class="chat-bubble-head">
+                                        <div class="chat-bubble-sender"><?= $esc($sName) ?> · <?= $esc($mTime) ?></div>
+                                        <?php if ($isMine && empty($msg['is_deleted'])): ?>
+                                            <div class="msg-menu-wrap">
+                                                <button type="button" class="msg-menu-btn js-msg-menu-toggle" aria-label="Message options" aria-expanded="false" title="Message options">
+                                                    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="8" cy="3" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="8" cy="13" r="1.5"/></svg>
+                                                </button>
+                                                <div class="msg-menu-dropdown hidden">
+                                                    <button type="button" class="msg-menu-item js-msg-edit-open" data-msg-id="<?= $msgId ?>">Edit</button>
+                                                    <button type="button" class="msg-menu-item msg-menu-item-danger js-msg-delete-btn" data-msg-id="<?= $msgId ?>">Delete</button>
+                                                </div>
+                                            </div>
+                                        <?php endif; ?>
+                                    </div>
+                                    <p class="mb-0 js-msg-text"><?= !empty($msg['is_deleted']) ? '<em>' . $esc($msg['content']) . '</em>' : nl2br($esc($msg['content'])) ?></p>
                                 </div>
                             </div>
                         <?php endforeach; ?>
@@ -119,10 +126,10 @@ $canWrite = $authController->canWrite();
                 </div>
 
                 <?php if ($canWrite): ?>
-                    <form method="post" action="<?= BASE_URL ?>/index.php?action=chat_send" class="chat-input-form" id="chat-send-form" data-conversation-id="<?= $convId ?>">
+                    <form method="post" action="<?= BASE_URL ?>/index.php?action=chat_send" class="chat-input-form" id="chat-send-form" data-conversation-id="<?= $convId ?>" novalidate data-validate-form="chat_send">
                         <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
                         <input type="hidden" name="conversation_id" value="<?= $convId ?>">
-                        <input type="text" name="content" id="chat-message-input" class="form-control" placeholder="Type a message..." maxlength="2000" autocomplete="off" required>
+                        <input type="text" name="content" id="chat-message-input" class="form-control" placeholder="Type a message..." autocomplete="off">
                         <button type="submit" class="btn btn-primary">Send</button>
                     </form>
                 <?php else: ?>

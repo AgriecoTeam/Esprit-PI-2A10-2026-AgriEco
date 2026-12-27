@@ -39,7 +39,7 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
         </div>
     <?php endif; ?>
 
-    <form method="post" action="<?= $esc($formAction) ?>">
+    <form method="post" action="<?= $esc($formAction) ?>" novalidate data-validate-form="<?= $isEdit ? 'user_edit' : 'user_create' ?>">
         <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
         <?php if ($isEdit): ?>
             <input type="hidden" name="id" value="<?= $esc($userId) ?>">
@@ -53,11 +53,7 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                 name="username"
                 class="form-control<?= $invalid('username') ?>"
                 value="<?= $esc($old['username'] ?? '') ?>"
-                minlength="3"
-                maxlength="50"
-                pattern="[A-Za-z0-9_.\-]+"
                 <?= $ariaInvalid('username') ?>
-                required
                 autofocus
             >
             <p class="form-hint">3 to 50 characters: letters, numbers, dots, hyphens and underscores.</p>
@@ -69,14 +65,13 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
         <div class="form-group">
             <label for="email">Email address</label>
             <input
-                type="email"
+                type="text"
+                inputmode="email"
                 id="email"
                 name="email"
                 class="form-control<?= $invalid('email') ?>"
                 value="<?= $esc($old['email'] ?? '') ?>"
-                maxlength="150"
                 <?= $ariaInvalid('email') ?>
-                required
             >
             <?php if (isset($errors['email'])): ?>
                 <p class="field-error"><?= $esc($errors['email']) ?></p>
@@ -91,7 +86,6 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                     name="role"
                     class="form-control<?= $invalid('role') ?>"
                     <?= $ariaInvalid('role') ?>
-                    required
                 >
                     <?php foreach ($roles as $roleOption): ?>
                         <option
@@ -115,7 +109,6 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                     name="can_write"
                     class="form-control<?= $invalid('can_write') ?>"
                     <?= $ariaInvalid('can_write') ?>
-                    required
                 >
                     <option value="1"<?= (string) ($old['can_write'] ?? '1') === '1' ? ' selected' : '' ?>>Read &amp; Write</option>
                     <option value="0"<?= (string) ($old['can_write'] ?? '1') === '0' ? ' selected' : '' ?>>Read Only</option>
@@ -134,10 +127,8 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                     id="password"
                     name="password"
                     class="form-control<?= $invalid('password') ?>"
-                    minlength="8"
                     autocomplete="new-password"
                     <?= $ariaInvalid('password') ?>
-                    <?= $isEdit ? '' : 'required' ?>
                 >
                 <?php if (isset($errors['password'])): ?>
                     <p class="field-error"><?= $esc($errors['password']) ?></p>
@@ -151,10 +142,8 @@ $ariaInvalid = static fn(string $field): string => isset($errors[$field]) ? 'ari
                     id="password_confirm"
                     name="password_confirm"
                     class="form-control<?= $invalid('password_confirm') ?>"
-                    minlength="8"
                     autocomplete="new-password"
                     <?= $ariaInvalid('password_confirm') ?>
-                    <?= $isEdit ? '' : 'required' ?>
                 >
                 <?php if (isset($errors['password_confirm'])): ?>
                     <p class="field-error"><?= $esc($errors['password_confirm']) ?></p>

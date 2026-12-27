@@ -32,6 +32,21 @@ require_once __DIR__ . '/controllers/ProfileController.php';
 require_once __DIR__ . '/controllers/MessageController.php';
 require_once __DIR__ . '/controllers/ReportController.php';
 require_once __DIR__ . '/controllers/GroupController.php';
+require_once __DIR__ . '/models/EventCategoryModel.php';
+require_once __DIR__ . '/models/EventModel.php';
+require_once __DIR__ . '/models/EventParticipationModel.php';
+require_once __DIR__ . '/models/AdminSchema.php';
+require_once __DIR__ . '/models/AdminDashboard.php';
+require_once __DIR__ . '/models/EventPayment.php';
+require_once __DIR__ . '/models/CategoryModel.php';
+require_once __DIR__ . '/models/ProductModel.php';
+require_once __DIR__ . '/controllers/EventCategoryController.php';
+require_once __DIR__ . '/controllers/EventController.php';
+require_once __DIR__ . '/controllers/AdminDashboardController.php';
+require_once __DIR__ . '/controllers/CategoryController.php';
+require_once __DIR__ . '/controllers/ProductController.php';
+
+date_default_timezone_set('Africa/Tunis');
 
 function redirect(string $action, array $params = []): void
 {
@@ -82,6 +97,17 @@ function render(AuthController $authController, string $view, array $data = [], 
     $data['authController'] = $authController;
     $data['csrfToken'] = $authController->getCsrfToken();
 
+    if ($layout === 'layout_admin' && !array_key_exists('pendingEventsCount', $data)) {
+        global $eventController;
+        if (isset($eventController) && $eventController instanceof EventController) {
+            try {
+                $data['pendingEventsCount'] = $eventController->getPendingCount();
+            } catch (Throwable $e) {
+                $data['pendingEventsCount'] = 0;
+            }
+        }
+    }
+
     if (!array_key_exists('flash', $data)) {
         $data['flash'] = $_SESSION['flash'] ?? null;
     }
@@ -113,6 +139,11 @@ try {
     $messageController = new MessageController($authController);
     $reportController = new ReportController($authController);
     $groupController = new GroupController($authController);
+    $eventCategoryController = new EventCategoryController($authController);
+    $eventController = new EventController($authController);
+    $adminDashboardController = new AdminDashboardController($authController);
+    $categoryController = new CategoryController();
+    $productController = new ProductController();
 } catch (RuntimeException $e) {
     http_response_code(500);
     exit('Service temporarily unavailable.');
@@ -372,7 +403,7 @@ switch ($action) {
         render($authController, 'social/follow_list', [
             'pageTitle' => ($action === 'followers' ? 'Followers' : 'Following') . ' | AgriEco',
             'currentPage' => 'profile',
-            'listTitle' => $targetUser->getDisplayName() . ' — ' . ($action === 'followers' ? 'Followers' : 'Following'),
+            'listTitle' => $targetUser->getDisplayName() . ' â€” ' . ($action === 'followers' ? 'Followers' : 'Following'),
             'targetUser' => $targetUser,
             'users' => $list,
         ]);
@@ -465,6 +496,25 @@ switch ($action) {
         }
         $msgId = (int) (filter_var($post['message_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
         $result = $messageController->deleteMessage($msgId, $post);
+        if ($authController->isAjaxRequest()) {
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode($result);
+            exit;
+        }
+        if (!$result['success']) {
+            setFlash('error', flattenErrors($result['errors']));
+        }
+        $cid = (int) ($result['conversation_id'] ?? 0);
+        redirect('chat', $cid > 0 ? ['conversation_id' => $cid] : []);
+        break;
+
+    case 'chat_edit_message':
+        $authController->requireAuth();
+        if (!$isPost) {
+            redirect('chat');
+        }
+        $msgId = (int) (filter_var($post['message_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+        $result = $messageController->editMessage($msgId, $post);
         if ($authController->isAjaxRequest()) {
             header('Content-Type: application/json; charset=utf-8');
             echo json_encode($result);
@@ -851,6 +901,11 @@ switch ($action) {
         break;
 
     case 'admin':
+        requireAdminAccess($authController);
+        $adminDashboardController->overview();
+        break;
+
+    case 'admin_space':
         if (!$authController->isAuthenticated()) {
             setFlash('warning', 'Please log in to continue.');
             redirect('login');
@@ -1180,6 +1235,944 @@ switch ($action) {
 
         redirect('users', $redirectParams);
         break;
+    // === Integrated Yassine Routes ===
+    case 'admin_calendar':
+        $adminDashboardController->calendar();
+        break;
+
+    case 'admin_calendar_data':
+        $adminDashboardController->calendarData();
+        break;
+
+    case 'admin_money':
+        $adminDashboardController->money();
+        break;
+
+    case 'admin_money_mark_paid':
+        $adminDashboardController->markPaid();
+        break;
+
+
+    case 'events':
+        $search = inputString($_GET, 'search');
+        $chip = inputString($_GET, 'chip') ?: 'all';
+        $governorate = inputString($_GET, 'governorate');
+        $viewMode = inputString($_GET, 'view');
+        $categoryId = (int) (filter_var($_GET['category_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+
+        if ($viewMode === 'all' || $categoryId > 0) {
+            $page = (int) (filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 1);
+            $grid = $eventController->listPublicEvents($search, $chip, $governorate, $categoryId, false, $page);
+
+            render($authController, 'events/list', [
+                'pageTitle' => 'Events | AgriEco',
+                'currentPage' => 'events',
+                'events' => $grid['events'],
+                'total' => $grid['total'],
+                'page' => $grid['page'],
+                'totalPages' => $grid['totalPages'],
+                'filters' => $grid['filters'],
+                'categoryId' => $grid['categoryId'],
+                'archive' => false,
+                'categories' => $eventCategoryController->getActiveCategories(),
+                'governorates' => $eventController->getGovernorates(),
+                'extraScripts' => ['assets/js/events.js'],
+            ]);
+            break;
+        }
+
+        $feed = $eventController->getFeedData($search, $chip, $governorate);
+        render($authController, 'events/feed', [
+            'pageTitle' => 'Agricultural Events | AgriEco',
+            'currentPage' => 'events',
+            'featured' => $feed['featured'],
+            'sections' => $feed['sections'],
+            'filters' => $feed['filters'],
+            'governorates' => $eventController->getGovernorates(),
+            'extraScripts' => ['assets/js/events.js'],
+        ]);
+        break;
+
+    case 'events_archive':
+        $search = inputString($_GET, 'search');
+        $governorate = inputString($_GET, 'governorate');
+        $categoryId = (int) (filter_var($_GET['category_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+        $page = (int) (filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 1);
+        $grid = $eventController->listPublicEvents($search, 'all', $governorate, $categoryId, true, $page);
+
+        render($authController, 'events/list', [
+            'pageTitle' => 'Past Events | AgriEco',
+            'currentPage' => 'events',
+            'events' => $grid['events'],
+            'total' => $grid['total'],
+            'page' => $grid['page'],
+            'totalPages' => $grid['totalPages'],
+            'filters' => $grid['filters'],
+            'categoryId' => $grid['categoryId'],
+            'archive' => true,
+            'categories' => $eventCategoryController->getActiveCategories(),
+            'governorates' => $eventController->getGovernorates(),
+            'extraScripts' => ['assets/js/events.js'],
+        ]);
+        break;
+
+    case 'events_show':
+        $id = (int) (filter_var($_GET['id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+        $result = $eventController->getEventForView($id);
+
+        if (!$result['success']) {
+            http_response_code((int) $result['status']);
+            render($authController, 'errors/' . $result['status'], [
+                'pageTitle' => ($result['status'] === 403 ? 'Access Denied' : 'Event Not Found') . ' | AgriEco',
+                'currentPage' => 'events',
+            ]);
+            break;
+        }
+
+        $event = $result['event'];
+        $viewerId = (int) ($_SESSION['user_id'] ?? 0);
+        $participationStatus = $viewerId > 0 ? $eventController->getUserParticipationStatus($id, $viewerId) : null;
+        $canWrite = $viewerId > 0 ? $eventController->hasLiveWriteAccess($viewerId) : false;
+
+        render($authController, 'events/show', [
+            'pageTitle' => $event->getTitle() . ' | AgriEco',
+            'currentPage' => 'events',
+            'event' => $event,
+            'participationStatus' => $participationStatus,
+            'canWrite' => $canWrite,
+            'extraScripts' => ['assets/js/events.js'],
+        ]);
+        break;
+
+    case 'events_create':
+        if (!$authController->isAuthenticated()) {
+            setFlash('warning', 'Please log in as a farmer to publish an event.');
+            redirect('login');
+        }
+        $authController->requireRole('agriculteur');
+
+        if (!$eventController->hasLiveWriteAccess()) {
+            setFlash('error', 'Your account is restricted to read-only mode and cannot create events.');
+            redirect('my_events');
+        }
+
+        render($authController, 'events/form', [
+            'pageTitle' => 'Publish Event | AgriEco',
+            'currentPage' => 'events',
+            'isEdit' => false,
+            'fromAdmin' => false,
+            'categories' => $eventCategoryController->getActiveCategories(),
+            'governorates' => $eventController->getGovernorates(),
+            'errors' => [],
+            'extraScripts' => ['assets/js/events.js'],
+        ]);
+        break;
+
+    case 'events_store':
+        if (!$authController->isAuthenticated()) {
+            setFlash('warning', 'Please log in as a farmer to publish an event.');
+            redirect('login');
+        }
+        $authController->requireRole('agriculteur');
+
+        if (!$isPost) {
+            redirect('events_create');
+        }
+
+        $result = $eventController->createEvent($post, $_FILES);
+
+        if ($result['success']) {
+            setFlash('success', 'Event submitted for review. An administrator will review it before publication.');
+            redirect('my_events');
+        }
+
+        if (isset($result['errors']['access'])) {
+            setFlash('error', $result['errors']['access']);
+            redirect('my_events');
+        }
+
+        render($authController, 'events/form', [
+            'pageTitle' => 'Publish Event | AgriEco',
+            'currentPage' => 'events',
+            'isEdit' => false,
+            'fromAdmin' => false,
+            'categories' => $eventCategoryController->getActiveCategories(),
+            'governorates' => $eventController->getGovernorates(),
+            'errors' => $result['errors'],
+            'old' => [
+                'title' => inputString($post, 'title'),
+                'category_id' => inputString($post, 'category_id'),
+                'governorate' => inputString($post, 'governorate'),
+                'address' => inputString($post, 'address'),
+                'start_datetime' => inputString($post, 'start_datetime'),
+                'end_datetime' => inputString($post, 'end_datetime'),
+                'is_free' => inputString($post, 'is_free') !== '' ? inputString($post, 'is_free') : '1',
+                'price' => inputString($post, 'price'),
+                'capacity' => inputString($post, 'capacity'),
+                'contact_phone' => inputString($post, 'contact_phone'),
+                'description' => inputString($post, 'description'),
+            ],
+            'extraScripts' => ['assets/js/events.js'],
+        ]);
+        break;
+
+    case 'events_edit':
+        if (!$authController->isAuthenticated()) {
+            setFlash('warning', 'Please log in to edit events.');
+            redirect('login');
+        }
+        $authController->requireRole('agriculteur');
+
+        $id = (int) (filter_var($_GET['id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+        $event = $eventController->findById($id);
+
+        if ($event === null) {
+            setFlash('error', 'Event not found.');
+            redirect('my_events');
+        }
+
+        if ($event->getOrganizerId() !== (int) ($_SESSION['user_id'] ?? 0)) {
+            http_response_code(403);
+            exit('403 Forbidden');
+        }
+
+        if (!$eventController->hasLiveWriteAccess()) {
+            setFlash('error', 'Your account is restricted to read-only mode and cannot edit events.');
+            redirect('my_events');
+        }
+
+        render($authController, 'events/form', [
+            'pageTitle' => 'Edit Event | AgriEco',
+            'currentPage' => 'events',
+            'isEdit' => true,
+            'fromAdmin' => false,
+            'eventId' => $id,
+            'existingImage' => $event->getImagePath(),
+            'categories' => $eventCategoryController->getActiveCategories(),
+            'governorates' => $eventController->getGovernorates(),
+            'errors' => [],
+            'old' => [
+                'title' => $event->getTitle(),
+                'category_id' => (string) $event->getCategoryId(),
+                'governorate' => $event->getGovernorate(),
+                'address' => $event->getAddress(),
+                'start_datetime' => date('Y-m-d\TH:i', (int) strtotime($event->getStartDatetime())),
+                'end_datetime' => date('Y-m-d\TH:i', (int) strtotime($event->getEndDatetime())),
+                'is_free' => $event->isFree() ? '1' : '0',
+                'price' => $event->getPrice() !== null ? number_format((float) $event->getPrice(), 2, '.', '') : '',
+                'capacity' => $event->getCapacity() !== null ? (string) $event->getCapacity() : '',
+                'contact_phone' => $event->getContactPhone() ?? '',
+                'description' => $event->getDescription(),
+            ],
+            'extraScripts' => ['assets/js/events.js'],
+        ]);
+        break;
+
+    case 'events_update':
+        if (!$authController->isAuthenticated()) {
+            setFlash('warning', 'Please log in to update events.');
+            redirect('login');
+        }
+
+        $isAdmin = $authController->hasRole('admin');
+        if (!$isAdmin && !$authController->hasRole('agriculteur')) {
+            http_response_code(403);
+            exit('403 Forbidden');
+        }
+
+        if (!$isPost) {
+            redirect($isAdmin ? 'admin_events' : 'my_events');
+        }
+
+        $id = (int) (filter_var($_GET['id'] ?? ($post['id'] ?? 0), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+        $fromAdmin = $isAdmin && inputString($post, 'from_admin') === '1';
+        $result = $eventController->updateEvent($id, $post, $_FILES);
+
+        if ($result['success']) {
+            if (!$isAdmin && ($result['status'] ?? '') === 'pending') {
+                setFlash('success', 'Event updated and returned to pending review.');
+            } else {
+                setFlash('success', 'Event updated successfully.');
+            }
+            redirect($fromAdmin ? 'admin_events_review' : 'my_events', $fromAdmin ? ['id' => $id] : []);
+        }
+
+        if (isset($result['errors']['ownership'])) {
+            http_response_code(403);
+            exit('403 Forbidden');
+        }
+
+        $event = $eventController->findById($id);
+        if ($event === null) {
+            setFlash('error', flattenErrors($result['errors']));
+            redirect($fromAdmin ? 'admin_events' : 'my_events');
+        }
+
+        render($authController, 'events/form', [
+            'pageTitle' => 'Edit Event | AgriEco',
+            'currentPage' => $fromAdmin ? 'admin_events' : 'events',
+            'adminSection' => 'Edit Event',
+            'isEdit' => true,
+            'fromAdmin' => $fromAdmin,
+            'eventId' => $id,
+            'existingImage' => $event->getImagePath(),
+            'categories' => $eventCategoryController->getActiveCategories(),
+            'governorates' => $eventController->getGovernorates(),
+            'errors' => $result['errors'],
+            'old' => [
+                'title' => inputString($post, 'title'),
+                'category_id' => inputString($post, 'category_id'),
+                'governorate' => inputString($post, 'governorate'),
+                'address' => inputString($post, 'address'),
+                'start_datetime' => inputString($post, 'start_datetime'),
+                'end_datetime' => inputString($post, 'end_datetime'),
+                'is_free' => inputString($post, 'is_free') !== '' ? inputString($post, 'is_free') : '1',
+                'price' => inputString($post, 'price'),
+                'capacity' => inputString($post, 'capacity'),
+                'contact_phone' => inputString($post, 'contact_phone'),
+                'description' => inputString($post, 'description'),
+            ],
+            'extraScripts' => ['assets/js/events.js'],
+        ], $fromAdmin ? 'layout_admin' : 'layout');
+        break;
+
+    case 'events_cancel':
+        if (!$authController->isAuthenticated()) {
+            redirect('login');
+        }
+        $authController->requireRole('agriculteur');
+
+        if ($isPost) {
+            $id = (int) (filter_var($post['event_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+            $result = $eventController->cancelOwnEvent($id, $post);
+            if ($result['success']) {
+                setFlash('success', 'Event cancelled.');
+            } else {
+                setFlash('error', flattenErrors($result['errors']));
+            }
+        }
+        redirect('my_events');
+        break;
+
+    case 'events_delete':
+        if (!$authController->isAuthenticated()) {
+            redirect('login');
+        }
+        $authController->requireRole('agriculteur');
+
+        if ($isPost) {
+            $id = (int) (filter_var($post['event_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+            $result = $eventController->deleteEvent($id, $post);
+            if ($result['success']) {
+                setFlash('success', 'Event deleted successfully.');
+            } else {
+                setFlash('error', flattenErrors($result['errors']));
+            }
+        }
+        redirect('my_events');
+        break;
+
+    case 'events_join':
+        $id = (int) (filter_var($post['event_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+        if (!$authController->isAuthenticated()) {
+            setFlash('warning', 'Please log in to join this event.');
+            redirect('login', $id > 0 ? ['next_event' => $id] : []);
+        }
+
+        if (!$isPost) {
+            redirect('events');
+        }
+
+        $result = $eventController->joinEvent($id, $post);
+        if ($result['success']) {
+            setFlash('success', 'You have successfully joined this event.');
+        } else {
+            setFlash('error', flattenErrors($result['errors']));
+        }
+        redirect('events_show', ['id' => $id]);
+        break;
+
+    case 'events_leave':
+        if (!$authController->isAuthenticated()) {
+            redirect('login');
+        }
+
+        $id = (int) (filter_var($post['event_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+        if ($isPost) {
+            $result = $eventController->cancelParticipation($id, $post);
+            if ($result['success']) {
+                setFlash('success', 'Your registration has been cancelled.');
+            } else {
+                setFlash('error', flattenErrors($result['errors']));
+            }
+        }
+
+        if (inputString($post, 'redirect_to') === 'my_registrations') {
+            redirect('my_registrations');
+        }
+        redirect('events_show', ['id' => $id]);
+        break;
+
+    case 'my_events':
+        if (!$authController->isAuthenticated()) {
+            setFlash('warning', 'Please log in to view your events.');
+            redirect('login');
+        }
+        $authController->requireRole('agriculteur');
+
+        $userId = (int) ($_SESSION['user_id'] ?? 0);
+        $participantsEventId = (int) (filter_var($_GET['participants'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+        $selectedEvent = null;
+        $participants = [];
+
+        if ($participantsEventId > 0) {
+            $pResult = $eventController->getEventParticipants($participantsEventId);
+            if ($pResult['success']) {
+                $selectedEvent = $pResult['event'];
+                $participants = $pResult['participants'];
+            } else {
+                setFlash('error', flattenErrors($pResult['errors']));
+                redirect('my_events');
+            }
+        }
+
+        render($authController, 'events/my_events', [
+            'pageTitle' => 'My Events | AgriEco',
+            'currentPage' => 'events',
+            'events' => $eventController->listMyEvents($userId),
+            'canWrite' => $eventController->hasLiveWriteAccess($userId),
+            'selectedEvent' => $selectedEvent,
+            'participants' => $participants,
+            'extraScripts' => ['assets/js/events.js'],
+        ]);
+        break;
+
+    case 'my_registrations':
+        if (!$authController->isAuthenticated()) {
+            setFlash('warning', 'Please log in to view your registrations.');
+            redirect('login');
+        }
+
+        $userId = (int) ($_SESSION['user_id'] ?? 0);
+        $regs = $eventController->listMyRegistrations($userId);
+
+        render($authController, 'events/my_registrations', [
+            'pageTitle' => 'My Registrations | AgriEco',
+            'currentPage' => 'events',
+            'upcoming' => $regs['upcoming'],
+            'past' => $regs['past'],
+            'canWrite' => $eventController->hasLiveWriteAccess($userId),
+        ]);
+        break;
+
+    case 'admin_events':
+        requireAdminAccess($authController);
+
+        $tab = inputString($_GET, 'tab') ?: 'queue';
+        if (!in_array($tab, ['queue', 'all', 'categories'], true)) {
+            $tab = 'queue';
+        }
+
+        $canWrite = $eventController->hasLiveWriteAccess();
+
+        if ($tab === 'categories') {
+            $editCatId = (int) (filter_var($_GET['edit_cat'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+            $editCategory = $editCatId > 0 ? $eventCategoryController->findById($editCatId) : null;
+
+            render($authController, 'admin_events/categories', [
+                'pageTitle' => 'Event Categories | AgriEco',
+                'currentPage' => 'admin_events',
+                'adminSection' => 'Event Categories',
+                'categories' => $eventCategoryController->getAllCategoriesWithCounts(),
+                'editCategory' => $editCategory,
+                'canWrite' => $canWrite,
+                'extraScripts' => ['assets/js/events.js'],
+            ], 'layout_admin');
+            break;
+        }
+
+        $search = inputString($_GET, 'search');
+        $statusFilter = $tab === 'queue' ? 'pending' : inputString($_GET, 'status');
+        $categoryId = (int) (filter_var($_GET['category_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+        $dateFilter = inputString($_GET, 'date');
+        $page = (int) (filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 1);
+
+        $listData = $eventController->listAdminEvents($search, $statusFilter, $categoryId, $dateFilter, $page);
+
+        render($authController, 'admin_events/index', [
+            'pageTitle' => 'Events Moderation | AgriEco',
+            'currentPage' => 'admin_events',
+            'adminSection' => 'Events Moderation',
+            'tab' => $tab,
+            'stats' => $eventController->getAdminStats(),
+            'events' => $listData['events'],
+            'page' => $listData['page'],
+            'totalPages' => $listData['totalPages'],
+            'search' => $listData['search'],
+            'statusFilter' => $listData['status'],
+            'categoryId' => $listData['categoryId'],
+            'dateFilter' => $listData['dateFilter'],
+            'categories' => $eventCategoryController->getAllCategoriesWithCounts(),
+            'statuses' => $eventController->getStatuses(),
+            'canWrite' => $canWrite,
+            'extraScripts' => ['assets/js/events.js'],
+        ], 'layout_admin');
+        break;
+
+    case 'admin_events_review':
+        requireAdminAccess($authController);
+
+        $id = (int) (filter_var($_GET['id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+        $event = $eventController->findById($id);
+
+        if ($event === null) {
+            setFlash('error', 'Event not found.');
+            redirect('admin_events');
+        }
+
+        render($authController, 'admin_events/review', [
+            'pageTitle' => 'Review Event | AgriEco',
+            'currentPage' => 'admin_events',
+            'adminSection' => 'Review Event',
+            'event' => $event,
+            'canWrite' => $eventController->hasLiveWriteAccess(),
+            'extraScripts' => ['assets/js/events.js'],
+        ], 'layout_admin');
+        break;
+
+    case 'admin_events_approve':
+        requireAdminAccess($authController);
+        if ($isPost) {
+            $id = (int) (filter_var($post['event_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+            $result = $eventController->approveEvent($id, $post);
+            setFlash($result['success'] ? 'success' : 'error', $result['success'] ? 'Event approved and published.' : flattenErrors($result['errors']));
+            redirect('admin_events_review', ['id' => $id]);
+        }
+        redirect('admin_events');
+        break;
+
+    case 'admin_events_reject':
+        requireAdminAccess($authController);
+        if ($isPost) {
+            $id = (int) (filter_var($post['event_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+            $result = $eventController->rejectEvent($id, $post);
+            if ($result['success']) {
+                setFlash('success', 'Event rejected with feedback.');
+                redirect('admin_events_review', ['id' => $id]);
+            }
+
+            $event = $eventController->findById($id);
+            if ($event !== null) {
+                render($authController, 'admin_events/review', [
+                    'pageTitle' => 'Review Event | AgriEco',
+                    'currentPage' => 'admin_events',
+                    'adminSection' => 'Review Event',
+                    'event' => $event,
+                    'canWrite' => $eventController->hasLiveWriteAccess(),
+                    'errors' => $result['errors'],
+                    'oldReason' => inputString($post, 'rejection_reason'),
+                    'extraScripts' => ['assets/js/events.js'],
+                ], 'layout_admin');
+                break;
+            }
+
+            setFlash('error', flattenErrors($result['errors']));
+            redirect('admin_events');
+        }
+        redirect('admin_events');
+        break;
+
+    case 'admin_events_feature':
+        requireAdminAccess($authController);
+        if ($isPost) {
+            $id = (int) (filter_var($post['event_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+            $result = $eventController->toggleFeatured($id, $post);
+            setFlash($result['success'] ? 'success' : 'error', $result['success'] ? 'Featured status updated.' : flattenErrors($result['errors']));
+            if (inputString($post, 'redirect_to') === 'review') {
+                redirect('admin_events_review', ['id' => $id]);
+            }
+            $tab = inputString($post, 'tab') ?: 'queue';
+            redirect('admin_events', ['tab' => $tab]);
+        }
+        redirect('admin_events');
+        break;
+
+    case 'admin_events_edit':
+        requireAdminAccess($authController);
+
+        if (!$eventController->hasLiveWriteAccess()) {
+            setFlash('error', 'Your account is restricted to read-only mode.');
+            redirect('admin_events');
+        }
+
+        $id = (int) (filter_var($_GET['id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+        $event = $eventController->findById($id);
+        if ($event === null) {
+            setFlash('error', 'Event not found.');
+            redirect('admin_events');
+        }
+
+        render($authController, 'events/form', [
+            'pageTitle' => 'Edit Event | AgriEco',
+            'currentPage' => 'admin_events',
+            'adminSection' => 'Edit Event',
+            'isEdit' => true,
+            'fromAdmin' => true,
+            'eventId' => $id,
+            'existingImage' => $event->getImagePath(),
+            'categories' => $eventCategoryController->getActiveCategories(),
+            'governorates' => $eventController->getGovernorates(),
+            'errors' => [],
+            'old' => [
+                'title' => $event->getTitle(),
+                'category_id' => (string) $event->getCategoryId(),
+                'governorate' => $event->getGovernorate(),
+                'address' => $event->getAddress(),
+                'start_datetime' => date('Y-m-d\TH:i', (int) strtotime($event->getStartDatetime())),
+                'end_datetime' => date('Y-m-d\TH:i', (int) strtotime($event->getEndDatetime())),
+                'is_free' => $event->isFree() ? '1' : '0',
+                'price' => $event->getPrice() !== null ? number_format((float) $event->getPrice(), 2, '.', '') : '',
+                'capacity' => $event->getCapacity() !== null ? (string) $event->getCapacity() : '',
+                'contact_phone' => $event->getContactPhone() ?? '',
+                'description' => $event->getDescription(),
+            ],
+            'extraScripts' => ['assets/js/events.js'],
+        ], 'layout_admin');
+        break;
+
+    case 'admin_events_delete':
+        requireAdminAccess($authController);
+        if ($isPost) {
+            $id = (int) (filter_var($post['event_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+            $result = $eventController->deleteEvent($id, $post);
+            setFlash($result['success'] ? 'success' : 'error', $result['success'] ? 'Event deleted.' : flattenErrors($result['errors']));
+        }
+        $admRedirect = [];
+        $tab = inputString($post, 'tab');
+        if (in_array($tab, ['queue', 'all'], true)) {
+            $admRedirect['tab'] = $tab;
+        }
+        $search = inputString($post, 'search');
+        if ($search !== '') {
+            $admRedirect['search'] = $search;
+        }
+        $status = inputString($post, 'status');
+        if ($status !== '') {
+            $admRedirect['status'] = $status;
+        }
+        $catId = (int) (filter_var($post['category_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+        if ($catId > 0) {
+            $admRedirect['category_id'] = $catId;
+        }
+        $dateF = inputString($post, 'date');
+        if ($dateF !== '') {
+            $admRedirect['date'] = $dateF;
+        }
+        $pageNum = (int) (filter_var($post['page'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 1);
+        if ($pageNum > 1) {
+            $admRedirect['page'] = $pageNum;
+        }
+        redirect('admin_events', $admRedirect);
+        break;
+
+    case 'admin_events_cat_store':
+        requireAdminAccess($authController);
+        if ($isPost) {
+            $result = $eventCategoryController->createCategory($post);
+            if ($result['success']) {
+                setFlash('success', 'Category added.');
+                redirect('admin_events', ['tab' => 'categories']);
+            }
+            render($authController, 'admin_events/categories', [
+                'pageTitle' => 'Event Categories | AgriEco',
+                'currentPage' => 'admin_events',
+                'adminSection' => 'Event Categories',
+                'categories' => $eventCategoryController->getAllCategoriesWithCounts(),
+                'editCategory' => null,
+                'canWrite' => $eventController->hasLiveWriteAccess(),
+                'errors' => $result['errors'],
+                'oldCategory' => [
+                    'name' => inputString($post, 'name'),
+                    'icon' => inputString($post, 'icon') ?: 'ðŸŒ±',
+                    'description' => inputString($post, 'description'),
+                    'is_active' => inputString($post, 'is_active') !== '' ? inputString($post, 'is_active') : '1',
+                ],
+                'extraScripts' => ['assets/js/events.js'],
+            ], 'layout_admin');
+            break;
+        }
+        redirect('admin_events', ['tab' => 'categories']);
+        break;
+
+    case 'admin_events_cat_update':
+        requireAdminAccess($authController);
+        if ($isPost) {
+            $id = (int) (filter_var($_GET['id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+            $result = $eventCategoryController->updateCategory($id, $post);
+            if ($result['success']) {
+                setFlash('success', 'Category updated.');
+                redirect('admin_events', ['tab' => 'categories']);
+            }
+            $editCategory = $id > 0 ? $eventCategoryController->findById($id) : null;
+            if ($editCategory !== null) {
+                render($authController, 'admin_events/categories', [
+                    'pageTitle' => 'Event Categories | AgriEco',
+                    'currentPage' => 'admin_events',
+                    'adminSection' => 'Event Categories',
+                    'categories' => $eventCategoryController->getAllCategoriesWithCounts(),
+                    'editCategory' => $editCategory,
+                    'canWrite' => $eventController->hasLiveWriteAccess(),
+                    'errors' => $result['errors'],
+                    'oldCategory' => [
+                        'name' => inputString($post, 'name'),
+                        'icon' => inputString($post, 'icon') ?: 'ðŸŒ±',
+                        'description' => inputString($post, 'description'),
+                        'is_active' => inputString($post, 'is_active') !== '' ? inputString($post, 'is_active') : '1',
+                    ],
+                    'extraScripts' => ['assets/js/events.js'],
+                ], 'layout_admin');
+                break;
+            }
+            setFlash('error', flattenErrors($result['errors']));
+        }
+        redirect('admin_events', ['tab' => 'categories']);
+        break;
+
+    case 'admin_events_cat_toggle':
+        requireAdminAccess($authController);
+        if ($isPost) {
+            $id = (int) (filter_var($post['category_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+            $result = $eventCategoryController->toggleCategory($id, $post);
+            setFlash($result['success'] ? 'success' : 'error', $result['success'] ? 'Category status updated.' : flattenErrors($result['errors']));
+        }
+        redirect('admin_events', ['tab' => 'categories']);
+        break;
+
+    case 'admin_events_cat_delete':
+        requireAdminAccess($authController);
+        if ($isPost) {
+            $id = (int) (filter_var($post['category_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+            $result = $eventCategoryController->deleteCategory($id, $post);
+            setFlash($result['success'] ? 'success' : 'error', $result['success'] ? 'Category deleted.' : flattenErrors($result['errors']));
+        }
+        redirect('admin_events', ['tab' => 'categories']);
+        break;
+
+
+    case 'categories':
+    case 'catalogue':
+        $search = inputString($_GET, 'search');
+        $categories = $categoryController->listAll($search);
+        render($authController, 'categories/hub', [
+            'pageTitle' => 'Catalogue & CatÃ©gories | AgriEco',
+            'currentPage' => 'catalogue',
+            'categories' => $categories,
+            'search' => $search,
+        ]);
+        break;
+
+    case 'products':
+    case 'produit_list':
+        $search = inputString($_GET, 'search');
+        $categoryId = (int) (filter_var($_GET['category_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+        $products = $productController->listAll($search, $categoryId > 0 ? $categoryId : null);
+        $categories = $categoryController->listAll();
+        render($authController, 'products/list', [
+            'pageTitle' => 'Produits | AgriEco',
+            'currentPage' => 'catalogue',
+            'products' => $products,
+            'categories' => $categories,
+            'search' => $search,
+            'categoryId' => $categoryId,
+        ]);
+        break;
+
+    case 'product_show':
+    case 'produit_voir':
+        $id = (int) (filter_var($_GET['id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+        $product = $id > 0 ? $productController->findById($id) : null;
+        if ($product === null) {
+            setFlash('error', 'Produit introuvable.');
+            redirect('products');
+        }
+        $ratingSummary = $productController->getEcoRatingSummary($id);
+        render($authController, 'products/detail', [
+            'pageTitle' => $product->getLabel() . ' | AgriEco',
+            'currentPage' => 'catalogue',
+            'product' => $product,
+            'ratingSummary' => $ratingSummary,
+        ]);
+        break;
+
+    case 'cart_add':
+        if (!$isPost || !$authController->verifyCsrfToken($post['csrf_token'] ?? null)) {
+            redirect('products');
+        }
+        $productId = (int) (filter_var($post['product_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+        $qty = max(1, (int) (filter_var($post['quantity'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 1));
+        if ($productId > 0) {
+            $_SESSION['cart'][$productId] = (int) ($_SESSION['cart'][$productId] ?? 0) + $qty;
+            setFlash('success', 'Produit ajoutÃ© au panier.');
+            redirect('product_show', ['id' => $productId]);
+        }
+        redirect('products');
+        break;
+
+    case 'place_command':
+        if (!$authController->isAuthenticated()) {
+            setFlash('warning', 'Veuillez vous connecter pour commander.');
+            redirect('login');
+        }
+        $authController->requireWriteAccess();
+        if (!$isPost || !$authController->verifyCsrfToken($post['csrf_token'] ?? null)) {
+            redirect('products');
+        }
+        $productId = (int) (filter_var($post['product_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+        $qty = (int) (filter_var($post['quantity'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+        $result = $productController->placeCommand($productId, $qty, (int) $_SESSION['user_id']);
+        if ($result['success']) {
+            unset($_SESSION['cart'][$productId]);
+            setFlash('success', 'Commande confirmÃ©e (Total : ' . number_format((float) $result['total'], 2) . ' TND).');
+        } else {
+            setFlash('error', flattenErrors($result['errors']));
+        }
+        redirect('product_show', ['id' => $productId]);
+        break;
+
+    case 'product_create':
+    case 'produit_add':
+        if (!$authController->isAuthenticated()) {
+            setFlash('warning', 'Veuillez vous connecter.');
+            redirect('login');
+        }
+        $authController->requireWriteAccess();
+        $role = (string) ($_SESSION['role'] ?? 'client');
+        if (!in_array($role, ['agriculteur', 'admin'], true)) {
+            http_response_code(403);
+            exit('403 Forbidden');
+        }
+        $errors = [];
+        if ($isPost) {
+            if (!$authController->verifyCsrfToken($post['csrf_token'] ?? null)) {
+                $errors[] = 'Jeton CSRF invalide.';
+            } else {
+                $imageFile = (isset($_FILES['image_file']) && is_array($_FILES['image_file']))
+                    ? $_FILES['image_file']
+                    : null;
+                $result = $productController->create($post, (int) $_SESSION['user_id'], $imageFile);
+                if ($result['success']) {
+                    setFlash('success', 'Produit crÃ©Ã©.');
+                    redirect('products');
+                }
+                $errors = $result['errors'];
+            }
+        }
+        render($authController, 'products/form', [
+            'pageTitle' => 'Ajouter un produit | AgriEco',
+            'currentPage' => 'catalogue',
+            'isEdit' => false,
+            'categories' => $categoryController->listAll(),
+            'errors' => $errors,
+            'old' => $post,
+        ]);
+        break;
+
+    case 'product_edit':
+    case 'produit_edit':
+        if (!$authController->isAuthenticated()) {
+            setFlash('warning', 'Veuillez vous connecter.');
+            redirect('login');
+        }
+        $authController->requireWriteAccess();
+        $id = (int) (filter_var($_GET['id'] ?? ($post['id'] ?? 0), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+        $product = $id > 0 ? $productController->findById($id) : null;
+        if ($product === null) {
+            setFlash('error', 'Produit introuvable.');
+            redirect('products');
+        }
+        $errors = [];
+        if ($isPost) {
+            if (!$authController->verifyCsrfToken($post['csrf_token'] ?? null)) {
+                $errors[] = 'Jeton CSRF invalide.';
+            } else {
+                $imageFile = (isset($_FILES['image_file']) && is_array($_FILES['image_file']))
+                    ? $_FILES['image_file']
+                    : null;
+                $result = $productController->update(
+                    $id,
+                    $post,
+                    (int) $_SESSION['user_id'],
+                    (string) ($_SESSION['role'] ?? 'client'),
+                    $imageFile
+                );
+                if ($result['success']) {
+                    setFlash('success', 'Produit mis Ã  jour.');
+                    redirect('product_show', ['id' => $id]);
+                }
+                $errors = $result['errors'];
+            }
+        }
+        render($authController, 'products/form', [
+            'pageTitle' => 'Modifier le produit | AgriEco',
+            'currentPage' => 'catalogue',
+            'isEdit' => true,
+            'product' => $product,
+            'categories' => $categoryController->listAll(),
+            'errors' => $errors,
+            'old' => $isPost ? $post : [],
+        ]);
+        break;
+
+    case 'product_delete':
+    case 'produit_delete':
+        if (!$authController->isAuthenticated()) {
+            setFlash('warning', 'Veuillez vous connecter.');
+            redirect('login');
+        }
+        $authController->requireWriteAccess();
+        $id = (int) (filter_var($_GET['id'] ?? ($post['id'] ?? 0), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+        if ($isPost && $authController->verifyCsrfToken($post['csrf_token'] ?? null) && $id > 0) {
+            $result = $productController->delete($id, (int) $_SESSION['user_id'], (string) ($_SESSION['role'] ?? 'client'));
+            setFlash($result['success'] ? 'success' : 'error', $result['success'] ? 'Produit supprimÃ©.' : flattenErrors($result['errors']));
+        }
+        redirect('products');
+        break;
+
+    case 'product_eco_rate':
+        if (!$authController->isAuthenticated()) {
+            setFlash('warning', 'Connectez-vous pour noter ce produit.');
+            redirect('login');
+        }
+        $authController->requireWriteAccess();
+        $productId = (int) (filter_var($post['product_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+        $rating = (int) (filter_var($post['rating'] ?? 0, FILTER_VALIDATE_INT) ?: 0);
+        $comment = inputString($post, 'comment');
+        if ($isPost && $authController->verifyCsrfToken($post['csrf_token'] ?? null)) {
+            $result = $productController->rateProduct($productId, (int) $_SESSION['user_id'], $rating, $comment);
+            setFlash($result['success'] ? 'success' : 'error', $result['success'] ? 'Ã‰valuation enregistrÃ©e.' : flattenErrors($result['errors']));
+        }
+        redirect('product_show', ['id' => $productId]);
+        break;
+
+    case 'category_create':
+        requireAdminAccess($authController);
+        if ($isPost && $authController->verifyCsrfToken($post['csrf_token'] ?? null)) {
+            $result = $categoryController->create($post, (string) ($_SESSION['role'] ?? 'client'));
+            setFlash($result['success'] ? 'success' : 'error', $result['success'] ? 'CatÃ©gorie crÃ©Ã©e.' : flattenErrors($result['errors']));
+        }
+        redirect('categories');
+        break;
+
+    case 'category_delete':
+        requireAdminAccess($authController);
+        $id = (int) (filter_var($post['id'] ?? ($_GET['id'] ?? 0), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
+        if ($isPost && $authController->verifyCsrfToken($post['csrf_token'] ?? null) && $id > 0) {
+            $result = $categoryController->delete($id, (string) ($_SESSION['role'] ?? 'client'));
+            setFlash($result['success'] ? 'success' : 'error', $result['success'] ? 'CatÃ©gorie supprimÃ©e.' : flattenErrors($result['errors']));
+        }
+        redirect('categories');
+        break;
+
 
     default:
         http_response_code(404);

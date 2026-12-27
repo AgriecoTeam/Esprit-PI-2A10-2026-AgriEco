@@ -189,6 +189,50 @@ class MessageController
         return ['success' => true, 'conversation_id' => (int) $msg['conversation_id']];
     }
 
+    public function editMessage(int $messageId, array $post): array
+    {
+        $this->auth->requireWriteAccess();
+
+        if (!$this->auth->verifyCsrfToken($post['csrf_token'] ?? null)) {
+            return ['success' => false, 'errors' => ['csrf' => 'Invalid security token.']];
+        }
+
+        $userId = (int) $_SESSION['user_id'];
+        $stmt = $this->db->prepare('SELECT id, conversation_id, sender_id, is_deleted FROM messages WHERE id = :id LIMIT 1');
+        $stmt->execute(['id' => $messageId]);
+        $msg = $stmt->fetch();
+
+        if (!$msg) {
+            return ['success' => false, 'errors' => ['message' => 'Message not found.']];
+        }
+
+        if ((int) $msg['sender_id'] !== $userId) {
+            http_response_code(403);
+            return ['success' => false, 'errors' => ['auth' => 'You can only edit your own messages.']];
+        }
+
+        if ((int) $msg['is_deleted'] === 1) {
+            return ['success' => false, 'errors' => ['message' => 'Deleted messages cannot be edited.']];
+        }
+
+        $content = trim((string) ($post['content'] ?? ''));
+        if ($content === '') {
+            return ['success' => false, 'errors' => ['content' => 'Message cannot be empty.']];
+        }
+        if (mb_strlen($content, 'UTF-8') > 2000) {
+            return ['success' => false, 'errors' => ['content' => 'Message cannot exceed 2000 characters.']];
+        }
+
+        $this->db->prepare('UPDATE messages SET content = :content WHERE id = :id')
+            ->execute(['content' => $content, 'id' => $messageId]);
+
+        return [
+            'success' => true,
+            'conversation_id' => (int) $msg['conversation_id'],
+            'content' => $content,
+        ];
+    }
+
     public function getTotalUnreadCount(int $userId): int
     {
         $stmt = $this->db->prepare(

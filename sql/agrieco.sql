@@ -282,3 +282,151 @@ CREATE TABLE IF NOT EXISTS reports (
     CONSTRAINT fk_reports_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     CONSTRAINT fk_reports_reviewer FOREIGN KEY (reviewed_by) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- === Marketplace & Products Module Schema (Yassine) ===
+CREATE TABLE IF NOT EXISTS categories (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL UNIQUE,
+    description TEXT NULL,
+    image VARCHAR(255) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS products (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    category_id INT NOT NULL,
+    seller_id INT NOT NULL,
+    label VARCHAR(150) NOT NULL,
+    description TEXT NULL,
+    image VARCHAR(255) NULL,
+    quantity INT NOT NULL DEFAULT 0,
+    price DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    eco_score ENUM('A','B','C','D','E') NOT NULL DEFAULT 'B',
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_products_category (category_id),
+    INDEX idx_products_seller (seller_id),
+    INDEX idx_products_active_created (is_active, created_at),
+    CONSTRAINT fk_products_category FOREIGN KEY (category_id) REFERENCES categories(id),
+    CONSTRAINT fk_products_seller FOREIGN KEY (seller_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS product_eco_ratings (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    product_id INT NOT NULL,
+    user_id INT NOT NULL,
+    rating TINYINT UNSIGNED NOT NULL,
+    comment VARCHAR(500) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_product_eco_rating_user (product_id, user_id),
+    INDEX idx_eco_ratings_product (product_id),
+    INDEX fk_eco_ratings_user (user_id),
+    CONSTRAINT fk_eco_ratings_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
+    CONSTRAINT fk_eco_ratings_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS orders (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id INT UNSIGNED NOT NULL,
+    product_id INT UNSIGNED NOT NULL,
+    quantity INT NOT NULL,
+    total_price DECIMAL(10,2) NOT NULL,
+    status VARCHAR(32) NOT NULL DEFAULT 'confirmed',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_orders_user_id (user_id),
+    INDEX idx_orders_product_id (product_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- === Events & Commissions Module Schema (Yassine) ===
+CREATE TABLE IF NOT EXISTS event_categories (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    slug VARCHAR(120) NOT NULL UNIQUE,
+    icon VARCHAR(16) NOT NULL DEFAULT '🌱',
+    description TEXT NULL,
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS events (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    organizer_id INT NOT NULL,
+    category_id INT NOT NULL,
+    title VARCHAR(120) NOT NULL,
+    description TEXT NOT NULL,
+    governorate VARCHAR(80) NOT NULL,
+    address VARCHAR(255) NOT NULL,
+    start_datetime DATETIME NOT NULL,
+    end_datetime DATETIME NOT NULL,
+    is_free TINYINT(1) NOT NULL DEFAULT 1,
+    price DECIMAL(10,2) NULL DEFAULT NULL,
+    commission_rate DECIMAL(5,2) NOT NULL DEFAULT 10.00,
+    capacity INT NULL DEFAULT NULL,
+    contact_phone VARCHAR(30) NULL DEFAULT NULL,
+    image_path VARCHAR(255) NULL DEFAULT NULL,
+    status ENUM('pending','approved','rejected','cancelled') NOT NULL DEFAULT 'pending',
+    rejection_reason TEXT NULL DEFAULT NULL,
+    is_featured TINYINT(1) NOT NULL DEFAULT 0,
+    reviewed_by INT NULL DEFAULT NULL,
+    reviewed_at DATETIME NULL DEFAULT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_events_status_start (status, start_datetime),
+    INDEX idx_events_category (category_id),
+    INDEX fk_events_organizer (organizer_id),
+    INDEX fk_events_reviewer (reviewed_by),
+    CONSTRAINT fk_events_organizer FOREIGN KEY (organizer_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_events_category FOREIGN KEY (category_id) REFERENCES event_categories(id),
+    CONSTRAINT fk_events_reviewer FOREIGN KEY (reviewed_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS event_participations (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    event_id INT NOT NULL,
+    user_id INT NOT NULL,
+    status ENUM('registered','cancelled') NOT NULL DEFAULT 'registered',
+    registered_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uniq_event_user (event_id, user_id),
+    INDEX fk_part_user (user_id),
+    CONSTRAINT fk_part_event FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE,
+    CONSTRAINT fk_part_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS event_payments (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    participation_id INT NOT NULL,
+    event_id INT NOT NULL,
+    user_id INT NOT NULL,
+    ticket_price DECIMAL(10,2) NOT NULL,
+    commission_rate DECIMAL(5,2) NOT NULL,
+    commission_amount DECIMAL(10,2) NOT NULL,
+    organizer_net DECIMAL(10,2) NOT NULL,
+    payment_status ENUM('pending','paid','refunded') NOT NULL DEFAULT 'pending',
+    paid_at DATETIME NULL DEFAULT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_payment_participation (participation_id),
+    INDEX idx_payments_paid_status (paid_at, payment_status),
+    INDEX idx_payments_event (event_id),
+    INDEX idx_payments_user (user_id),
+    CONSTRAINT fk_payment_participation FOREIGN KEY (participation_id) REFERENCES event_participations(id) ON DELETE CASCADE,
+    CONSTRAINT fk_payment_event FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE,
+    CONSTRAINT fk_payment_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT IGNORE INTO categories (id, name, description, image) VALUES
+(1, 'Fruits & Légumes', 'Produits frais de saison cultivés localement', 'cat-fruits-legumes.jpg'),
+(2, 'Céréales & Légumineuses', 'Grains, farines et légumineuses biologiques', 'cat-cereales.jpg'),
+(3, 'Huiles & Miel', 'Huile d''olive vierge extra, miel naturel et produits du terroir', 'cat-huiles-miel.jpg'),
+(4, 'Produits Laitiers & Oeufs', 'Oeufs fermiers, fromages et produits laitiers artisanaux', 'cat-laitiers-oeufs.jpg');
+
+INSERT IGNORE INTO event_categories (id, name, slug, icon, description, is_active) VALUES
+(1, 'Fairs & Exhibitions', 'fairs-exhibitions', '🌾', 'Seasonal vegetable and fruit shows, harvest fairs and agricultural exhibitions.', 1),
+(2, 'Community Meetings', 'community-meetings', '🤝', 'Local farmer assemblies, cooperative discussions and community planning sessions.', 1),
+(3, 'Seed & Plant Exchange', 'seed-plant-exchange', '🌱', 'Heirloom seed swaps, sapling sharing and biodiversity preservation meetups.', 1),
+(4, 'Equipment & Materials', 'equipment-materials', '🚜', 'Tool sharing, agricultural machinery demos and sustainable equipment exchanges.', 1),
+(5, 'Workshops & Training', 'workshops-training', '💧', 'Practical training on drip irrigation, composting, organic farming and soil health.', 1),
+(6, 'Farm Open Days & Visits', 'farm-open-days', '🏡', 'Guided farm tours, field demonstrations and family discovery days.', 1),
+(7, 'Markets & Direct Sales', 'markets-direct-sales', '🧺', 'Producer-to-consumer farmers markets and seasonal direct-sale gatherings.', 1),
+(8, 'Donations & Solidarity', 'donations-solidarity', '💚', 'Harvest solidarity drives, surplus sharing and community support initiatives.', 1);

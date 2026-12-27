@@ -61,11 +61,11 @@ $canWrite = $isLoggedIn && $authController->canWrite();
 
         <?php if ($isCreator && !empty($invitableUsers)): ?>
             <hr style="border:0;border-top:1px solid var(--line);margin:1rem 0;">
-            <form method="post" action="<?= BASE_URL ?>/index.php?action=group_invite" class="flex flex-wrap gap-sm" style="align-items:center;">
+            <form method="post" action="<?= BASE_URL ?>/index.php?action=group_invite" class="flex flex-wrap gap-sm" style="align-items:center;" novalidate data-validate-form="group_invite">
                 <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
                 <input type="hidden" name="group_id" value="<?= $gid ?>">
                 <label for="invite-user-select" class="mb-0" style="font-weight:700;">Invite Farmer / Member:</label>
-                <select id="invite-user-select" name="invited_user_id" class="form-control form-control-sm" style="max-width:260px;" required>
+                <select id="invite-user-select" name="invited_user_id" class="form-control form-control-sm" style="max-width:260px;">
                     <option value="">Choose a user...</option>
                     <?php foreach ($invitableUsers as $iu): ?>
                         <option value="<?= (int) $iu['id'] ?>"><?= $esc(($iu['full_name'] ?: $iu['username']) . ' (@' . $iu['username'] . ')') ?></option>
@@ -78,10 +78,10 @@ $canWrite = $isLoggedIn && $authController->canWrite();
 
     <?php if ($isMember && $canWrite && !$isAdmin): ?>
         <div class="card composer-card mb-3">
-            <form method="post" action="<?= BASE_URL ?>/index.php?action=post_create" enctype="multipart/form-data">
+            <form method="post" action="<?= BASE_URL ?>/index.php?action=post_create" enctype="multipart/form-data" novalidate data-validate-form="post_create">
                 <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
                 <input type="hidden" name="group_id" value="<?= $gid ?>">
-                <textarea name="content" class="form-control composer-textarea mb-2" rows="3" placeholder="Share a technique, question, or update with <?= $esc($group['name']) ?>..." maxlength="5000"></textarea>
+                <textarea name="content" class="form-control composer-textarea mb-2" rows="3" placeholder="Share a technique, question, or update with <?= $esc($group['name']) ?>..."></textarea>
                 <div class="flex flex-between flex-wrap gap-sm">
                     <input type="file" name="media" accept="image/jpeg,image/png,image/webp,image/gif" class="form-control form-control-sm" style="max-width:280px;">
                     <button type="submit" class="btn btn-primary">Post to Group</button>

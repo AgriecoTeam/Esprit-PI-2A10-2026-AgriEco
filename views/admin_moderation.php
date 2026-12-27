@@ -99,10 +99,10 @@ $recentComments = $recentComments ?? [];
         <div class="card-header">
             <h2 class="card-title">Prohibited Words (Auto-Masked)</h2>
         </div>
-        <form method="post" action="<?= BASE_URL ?>/index.php?action=moderation_add_word" class="flex gap-sm mb-2">
+        <form method="post" action="<?= BASE_URL ?>/index.php?action=moderation_add_word" class="flex gap-sm mb-2" novalidate data-validate-form="moderation_word">
             <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
             <input type="hidden" name="list_type" value="prohibited">
-            <input type="text" name="word" class="form-control form-control-sm" placeholder="Add prohibited word..." required>
+            <input type="text" name="word" class="form-control form-control-sm" placeholder="Add prohibited word...">
             <button type="submit" class="btn btn-primary btn-sm">Add</button>
         </form>
         <div class="word-pill-list">
@@ -122,10 +122,10 @@ $recentComments = $recentComments ?? [];
         <div class="card-header">
             <h2 class="card-title">Approved Words (Trusted)</h2>
         </div>
-        <form method="post" action="<?= BASE_URL ?>/index.php?action=moderation_add_word" class="flex gap-sm mb-2">
+        <form method="post" action="<?= BASE_URL ?>/index.php?action=moderation_add_word" class="flex gap-sm mb-2" novalidate data-validate-form="moderation_word">
             <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
             <input type="hidden" name="list_type" value="approved">
-            <input type="text" name="word" class="form-control form-control-sm" placeholder="Add approved word..." required>
+            <input type="text" name="word" class="form-control form-control-sm" placeholder="Add approved word...">
             <button type="submit" class="btn btn-primary btn-sm">Add</button>
         </form>
         <?php if (empty($approvedWords)): ?>

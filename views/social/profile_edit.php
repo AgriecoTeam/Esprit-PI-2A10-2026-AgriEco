@@ -17,22 +17,22 @@ $old = $old ?? ['full_name' => '', 'location' => '', 'bio' => ''];
             </div>
         <?php endif; ?>
 
-        <form method="post" action="<?= BASE_URL ?>/index.php?action=profile_edit" enctype="multipart/form-data">
+        <form method="post" action="<?= BASE_URL ?>/index.php?action=profile_edit" enctype="multipart/form-data" novalidate data-validate-form="profile_edit">
             <input type="hidden" name="csrf_token" value="<?= $esc($csrfToken ?? '') ?>">
 
             <div class="form-group">
                 <label for="full_name">Display Name / Farm Name</label>
-                <input type="text" id="full_name" name="full_name" class="form-control" maxlength="120" value="<?= $esc($old['full_name'] ?? '') ?>">
+                <input type="text" id="full_name" name="full_name" class="form-control" value="<?= $esc($old['full_name'] ?? '') ?>">
             </div>
 
             <div class="form-group">
                 <label for="location">Location / Region</label>
-                <input type="text" id="location" name="location" class="form-control" maxlength="120" placeholder="e.g. Béja, Tunisia" value="<?= $esc($old['location'] ?? '') ?>">
+                <input type="text" id="location" name="location" class="form-control" placeholder="e.g. Béja, Tunisia" value="<?= $esc($old['location'] ?? '') ?>">
             </div>
 
             <div class="form-group">
                 <label for="bio">Bio</label>
-                <textarea id="bio" name="bio" class="form-control" rows="4" maxlength="500" placeholder="Tell the community about your farm or produce..."><?= $esc($old['bio'] ?? '') ?></textarea>
+                <textarea id="bio" name="bio" class="form-control" rows="4" placeholder="Tell the community about your farm or produce..."><?= $esc($old['bio'] ?? '') ?></textarea>
             </div>
 
             <div class="form-group">
