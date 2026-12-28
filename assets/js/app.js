@@ -156,7 +156,7 @@
                 if (toast.parentNode) {
                     toast.parentNode.removeChild(toast);
                 }
-            }, 220);
+            }, 240);
         };
 
         var closeBtn = toast.querySelector('.ae-toast-close');
@@ -167,26 +167,266 @@
         window.setTimeout(dismiss, 4200);
     });
 
-    /* Subtle scroll reveal once per element */
+    var isFrontOffice = document.body.classList.contains('front-office');
+    var motionOk = window.matchMedia('(prefers-reduced-motion: no-preference)').matches;
+
+    /* Subtle scroll reveal once per element (progressive: content stays visible if JS fails) */
     var revealEls = document.querySelectorAll('[data-reveal]');
     if (revealEls.length > 0) {
-        if ('IntersectionObserver' in window) {
+        if (motionOk && 'IntersectionObserver' in window) {
             var io = new IntersectionObserver(function (entries, observer) {
                 entries.forEach(function (entry) {
                     if (entry.isIntersecting) {
+                        entry.target.classList.remove('ae-reveal-wait');
                         entry.target.classList.add('is-revealed');
                         observer.unobserve(entry.target);
                     }
                 });
-            }, { threshold: 0.08 });
+            }, { threshold: 0.06, rootMargin: '0px 0px -24px 0px' });
+
             revealEls.forEach(function (el) {
-                io.observe(el);
+                var rect = el.getBoundingClientRect();
+                if (rect.top < window.innerHeight * 0.96) {
+                    el.classList.add('is-revealed');
+                } else {
+                    el.classList.add('ae-reveal-wait');
+                    io.observe(el);
+                }
             });
         } else {
             revealEls.forEach(function (el) {
                 el.classList.add('is-revealed');
             });
         }
+    }
+
+    if (isFrontOffice) {
+        /* Eco A-E badges pop in one by one */
+        var ecoGroups = document.querySelectorAll('[data-eco-pop]');
+        if (ecoGroups.length > 0) {
+            var triggerEcoPop = function (group) {
+                var badges = group.querySelectorAll('.eco-badge');
+                badges.forEach(function (badge, idx) {
+                    badge.style.setProperty('--eco-i', String(idx));
+                });
+                group.classList.add('is-eco-popped');
+            };
+            if (motionOk && 'IntersectionObserver' in window) {
+                var ecoIo = new IntersectionObserver(function (entries, observer) {
+                    entries.forEach(function (entry) {
+                        if (entry.isIntersecting) {
+                            triggerEcoPop(entry.target);
+                            observer.unobserve(entry.target);
+                        }
+                    });
+                }, { threshold: 0.15 });
+                ecoGroups.forEach(function (g) { ecoIo.observe(g); });
+            } else {
+                ecoGroups.forEach(triggerEcoPop);
+            }
+        }
+
+        /* Sliding navbar underline indicator */
+        var navMenuEl = document.getElementById('ae-nav-menu');
+        var navInd = navMenuEl ? navMenuEl.querySelector('.ae-nav-indicator') : null;
+        if (navMenuEl && navInd) {
+            var navLinks = Array.prototype.slice.call(navMenuEl.querySelectorAll('a.nav-link:not(.nav-cta)'));
+            var activeNavLink = navMenuEl.querySelector('a.nav-link.active:not(.nav-cta)');
+            var positionNavIndicator = function (target) {
+                if (!target || window.innerWidth <= 768) {
+                    navInd.style.opacity = '0';
+                    return;
+                }
+                var menuRect = navMenuEl.getBoundingClientRect();
+                var linkRect = target.getBoundingClientRect();
+                if (linkRect.width === 0) {
+                    navInd.style.opacity = '0';
+                    return;
+                }
+                navInd.style.width = Math.max(16, linkRect.width - 14) + 'px';
+                navInd.style.transform = 'translate3d(' + (linkRect.left - menuRect.left + 7) + 'px, 0, 0)';
+                navInd.style.opacity = '1';
+            };
+            if (activeNavLink) {
+                navMenuEl.classList.add('has-nav-indicator');
+                requestAnimationFrame(function () { positionNavIndicator(activeNavLink); });
+            }
+            navLinks.forEach(function (lnk) {
+                lnk.addEventListener('mouseenter', function () { positionNavIndicator(lnk); });
+                lnk.addEventListener('focus', function () { positionNavIndicator(lnk); });
+            });
+            navMenuEl.addEventListener('mouseleave', function () {
+                positionNavIndicator(activeNavLink);
+            });
+            window.addEventListener('resize', function () {
+                positionNavIndicator(activeNavLink);
+            });
+        }
+
+        /* Sliding pill highlight for segmented switches & filter chip bars */
+        var setupSlidingPill = function (containerSel, itemSel, pillSel) {
+            document.querySelectorAll(containerSel).forEach(function (wrap) {
+                var pill = wrap.querySelector(pillSel);
+                var activeEl = wrap.querySelector(itemSel + '.active');
+                if (!pill || !activeEl) {
+                    return;
+                }
+                var move = function (el, instant) {
+                    if (!el) return;
+                    if (instant) {
+                        pill.style.transition = 'none';
+                    }
+                    pill.style.width = el.offsetWidth + 'px';
+                    pill.style.height = el.offsetHeight + 'px';
+                    pill.style.transform = 'translate3d(' + el.offsetLeft + 'px, ' + el.offsetTop + 'px, 0)';
+                    pill.style.opacity = '1';
+                    if (instant) {
+                        void pill.offsetWidth;
+                        pill.style.transition = '';
+                    }
+                };
+                wrap.classList.add('has-sliding-pill');
+                requestAnimationFrame(function () { move(activeEl, true); });
+                wrap.querySelectorAll(itemSel).forEach(function (item) {
+                    item.addEventListener('mouseenter', function () {
+                        if (motionOk) move(item, false);
+                    });
+                });
+                wrap.addEventListener('mouseleave', function () {
+                    move(activeEl, false);
+                });
+                window.addEventListener('resize', function () {
+                    move(activeEl, true);
+                });
+            });
+        };
+        setupSlidingPill('[data-segmented]', 'a', '.ae-seg-pill');
+        setupSlidingPill('[data-chip-bar]', '.ev-chip', '.ae-chip-pill');
+
+        /* Hero background scroll parallax */
+        var parallaxEls = document.querySelectorAll('[data-parallax]');
+        if (motionOk && parallaxEls.length > 0) {
+            var pTicking = false;
+            var updateParallax = function () {
+                pTicking = false;
+                var y = window.scrollY || window.pageYOffset || 0;
+                parallaxEls.forEach(function (el) {
+                    var factor = parseFloat(el.getAttribute('data-parallax') || '0.15');
+                    var offset = Math.max(-40, Math.min(90, y * factor));
+                    el.style.setProperty('--ae-py', offset.toFixed(1) + 'px');
+                });
+            };
+            window.addEventListener('scroll', function () {
+                if (!pTicking) {
+                    pTicking = true;
+                    requestAnimationFrame(updateParallax);
+                }
+            }, { passive: true });
+        }
+
+        /* Gentle 3D tilt on Home cards (and cursor glow across front-office cards) */
+        var tiltActive = null;
+        var clearTilt = function () {
+            if (tiltActive) {
+                tiltActive.style.removeProperty('--rx');
+                tiltActive.style.removeProperty('--ry');
+                tiltActive = null;
+            }
+        };
+        document.addEventListener('pointermove', function (e) {
+            var card = e.target && e.target.closest ? e.target.closest('body.front-office .card') : null;
+            if (card !== tiltActive) {
+                clearTilt();
+                tiltActive = card;
+            }
+            if (!card || e.pointerType === 'touch') {
+                return;
+            }
+            var r = card.getBoundingClientRect();
+            var x = e.clientX - r.left;
+            var y = e.clientY - r.top;
+            card.style.setProperty('--mx', x + 'px');
+            card.style.setProperty('--my', y + 'px');
+            if (motionOk && (card.classList.contains('ae-tilt-card') || card.classList.contains('ev-card'))) {
+                var clamp = function (v) { return Math.max(-3, Math.min(3, v)); };
+                card.style.setProperty('--rx', clamp((0.5 - y / r.height) * 5.5) + 'deg');
+                card.style.setProperty('--ry', clamp((x / r.width - 0.5) * 5.5) + 'deg');
+            }
+        }, { passive: true });
+        document.documentElement.addEventListener('pointerleave', clearTilt);
+
+        /* Button click ripple effect */
+        if (motionOk) {
+            document.addEventListener('pointerdown', function (e) {
+                var btn = e.target && e.target.closest ? e.target.closest('body.front-office .btn:not(:disabled)') : null;
+                if (!btn) return;
+                var rect = btn.getBoundingClientRect();
+                var size = Math.max(rect.width, rect.height) * 1.4;
+                var ripple = document.createElement('span');
+                ripple.className = 'ae-ripple';
+                ripple.style.width = size + 'px';
+                ripple.style.height = size + 'px';
+                ripple.style.left = (e.clientX - rect.left - size / 2) + 'px';
+                ripple.style.top = (e.clientY - rect.top - size / 2) + 'px';
+                btn.appendChild(ripple);
+                ripple.addEventListener('animationend', function () {
+                    if (ripple.parentNode) ripple.parentNode.removeChild(ripple);
+                });
+            });
+        }
+
+        /* Product detail quantity stepper with number flip */
+        document.querySelectorAll('[data-qty-stepper]').forEach(function (stepper) {
+            var min = parseInt(stepper.getAttribute('data-min') || '1', 10);
+            var max = parseInt(stepper.getAttribute('data-max') || '99', 10);
+            if (max < min) max = min;
+            var numEl = stepper.querySelector('[data-qty-num]');
+            var decBtn = stepper.querySelector('[data-qty-step="-1"]');
+            var incBtn = stepper.querySelector('[data-qty-step="1"]');
+            var syncedInputs = document.querySelectorAll('.js-synced-qty');
+            var current = min;
+
+            var syncButtons = function () {
+                if (decBtn) decBtn.disabled = current <= min;
+                if (incBtn) incBtn.disabled = current >= max;
+            };
+
+            var setQty = function (next, dir) {
+                var clamped = Math.max(min, Math.min(max, next));
+                if (clamped === current) {
+                    syncButtons();
+                    return;
+                }
+                current = clamped;
+                syncedInputs.forEach(function (inp) { inp.value = String(current); });
+                if (numEl) {
+                    if (motionOk) {
+                        var cls = dir > 0 ? 'is-flip-up' : 'is-flip-down';
+                        numEl.classList.remove('is-flip-up', 'is-flip-down');
+                        void numEl.offsetWidth;
+                        numEl.textContent = String(current);
+                        numEl.classList.add(cls);
+                    } else {
+                        numEl.textContent = String(current);
+                    }
+                }
+                syncButtons();
+            };
+
+            if (decBtn) decBtn.addEventListener('click', function () { setQty(current - 1, -1); });
+            if (incBtn) incBtn.addEventListener('click', function () { setQty(current + 1, 1); });
+            syncButtons();
+        });
+
+        /* Feed empty state CTA: scroll to & focus composer */
+        document.querySelectorAll('.js-focus-composer').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var ta = document.getElementById('composer-textarea');
+                if (!ta) return;
+                ta.scrollIntoView({ behavior: motionOk ? 'smooth' : 'auto', block: 'center' });
+                window.setTimeout(function () { ta.focus({ preventScroll: true }); }, 220);
+            });
+        });
     }
 
     /* In-page native <dialog> delete confirmation modal */

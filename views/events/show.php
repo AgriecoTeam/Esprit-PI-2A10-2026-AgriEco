@@ -1,4 +1,7 @@
 <?php
+if (!function_exists('ae_icon')) {
+    require_once dirname(__DIR__) . '/partials/icons.php';
+}
 $esc = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 $eventId = (int) $event->getId();
 $isLoggedIn = $authController->isAuthenticated();
@@ -51,7 +54,7 @@ $endLabel = $endTs !== false ? date('D, d M Y · H:i', $endTs) : $event->getEndD
     <article class="card ev-detail-card">
         <div class="ev-detail-header">
             <div class="flex mb-2">
-                <span class="ev-cat-tag"><?= $esc($event->getCategoryIcon()) ?> <?= $esc($event->getCategoryName()) ?></span>
+                <span class="ev-cat-tag"><?= ae_event_category_icon($event->getCategorySlug(), $event->getCategoryIcon(), 15) ?> <span><?= $esc($event->getCategoryName()) ?></span></span>
                 <?php if ($event->isFeatured()): ?>
                     <span class="badge ev-badge-featured">Featured</span>
                 <?php endif; ?>
@@ -76,9 +79,11 @@ $endLabel = $endTs !== false ? date('D, d M Y · H:i', $endTs) : $event->getEndD
                             alt="<?= $esc($event->getTitle()) ?>"
                         >
                     <?php else: ?>
-                        <div class="ev-detail-placeholder" aria-hidden="true">
-                            <span><?= $esc($event->getCategoryIcon()) ?></span>
-                        </div>
+                        <img
+                            class="ev-detail-img"
+                            src="<?= $esc(BASE_URL . '/assets/images/event-placeholder.webp') ?>"
+                            alt="<?= $esc($event->getTitle()) ?>"
+                        >
                     <?php endif; ?>
                 </div>
 

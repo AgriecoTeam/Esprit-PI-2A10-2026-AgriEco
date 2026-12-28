@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/partials/icons.php';
 $bodyClass = 'front-office';
 $esc = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 $layoutLoggedIn = $authController->isAuthenticated();
@@ -13,9 +14,17 @@ require __DIR__ . '/partials/head.php';
 require __DIR__ . '/partials/navbar.php';
 ?>
 <?php if (!empty($flash['message'])): ?>
+    <?php $flashType = (string) ($flash['type'] ?? 'info'); ?>
     <div class="ae-toast-container" aria-live="polite" aria-atomic="true">
-        <div class="ae-toast ae-toast-<?= $esc($flash['type'] ?? 'info') ?>" role="status">
-            <span><?= $esc($flash['message']) ?></span>
+        <div class="ae-toast ae-toast-<?= $esc($flashType) ?>" role="status">
+            <span class="ae-toast-body">
+                <?php if ($flashType === 'success'): ?>
+                    <svg class="ae-toast-check" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path pathLength="1" d="M5 12.5 9.5 17 19 7.5"/>
+                    </svg>
+                <?php endif; ?>
+                <span><?= $esc($flash['message']) ?></span>
+            </span>
             <button type="button" class="ae-toast-close" aria-label="Dismiss notification">&times;</button>
         </div>
     </div>

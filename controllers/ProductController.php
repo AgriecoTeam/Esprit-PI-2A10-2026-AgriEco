@@ -80,6 +80,36 @@ class ProductController
         return array_map(static fn(array $row): ProductModel => ProductModel::fromArray($row), $rows);
     }
 
+    /**
+     * @return ProductModel[]
+     */
+    public function listRelated(int $categoryId, int $excludeProductId, int $limit = 4): array
+    {
+        if ($categoryId <= 0) {
+            return [];
+        }
+
+        $safeLimit = max(1, min(8, $limit));
+        $stmt = $this->db->prepare(
+            "SELECT p.id, p.category_id, p.seller_id, p.label, p.description, p.image, p.quantity, p.price,
+                    p.eco_score, p.is_active, p.created_at, p.updated_at,
+                    c.name AS category_name, u.username AS seller_username
+             FROM products p
+             INNER JOIN categories c ON c.id = p.category_id
+             INNER JOIN users u ON u.id = p.seller_id
+             WHERE p.is_active = 1 AND p.category_id = :category_id AND p.id <> :exclude_id
+             ORDER BY p.created_at DESC, p.id DESC
+             LIMIT {$safeLimit}"
+        );
+        $stmt->execute([
+            ':category_id' => $categoryId,
+            ':exclude_id' => $excludeProductId,
+        ]);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        return array_map(static fn(array $row): ProductModel => ProductModel::fromArray($row), $rows);
+    }
+
     public function findById(int $id): ?ProductModel
     {
         $stmt = $this->db->prepare(

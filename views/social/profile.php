@@ -28,7 +28,7 @@ $posts = $posts ?? [];
                     <h1 class="mb-0" style="font-size:1.75rem;"><?= $esc($displayName) ?></h1>
                     <span class="badge badge-role-<?= $esc($profileUser->getRole()) ?>"><?= $isAdminProfile ? 'Moderator / Admin' : $esc($profileUser->getRole()) ?></span>
                 </div>
-                <p class="text-muted mb-1">@<?= $esc($profileUser->getUsername()) ?><?= $profileUser->getLocation() !== '' ? ' · 📍 ' . $esc($profileUser->getLocation()) : '' ?></p>
+                <p class="text-muted mb-1">@<?= $esc($profileUser->getUsername()) ?><?php if ($profileUser->getLocation() !== ''): ?> · <span class="ae-inline-ic"><?= ae_icon('map-pin', 14) ?> <?= $esc($profileUser->getLocation()) ?></span><?php endif; ?></p>
                 <?php if ($profileUser->getBio() !== ''): ?>
                     <p class="mb-2"><?= nl2br($esc($profileUser->getBio())) ?></p>
                 <?php endif; ?>
@@ -58,10 +58,10 @@ $posts = $posts ?? [];
                             <button type="submit" class="btn <?= $isFollowing ? 'btn-secondary' : 'btn-primary' ?>"><?= $isFollowing ? 'Unfollow' : 'Follow' ?></button>
                         </form>
                     <?php endif; ?>
-                    <a class="btn btn-secondary" href="<?= BASE_URL ?>/index.php?action=chat&amp;user_id=<?= $profileId ?>">💬 Message</a>
+                    <a class="btn btn-secondary" href="<?= BASE_URL ?>/index.php?action=chat&amp;user_id=<?= $profileId ?>"><?= ae_icon('message-circle', 16) ?> Message</a>
                 <?php elseif (!$isLoggedIn && !$isAdminProfile): ?>
                     <a class="btn btn-primary" href="<?= BASE_URL ?>/index.php?action=login&amp;redirect=<?= urlencode('index.php?action=profile&id=' . $profileId) ?>">Follow</a>
-                    <a class="btn btn-secondary" href="<?= BASE_URL ?>/index.php?action=login&amp;redirect=<?= urlencode('index.php?action=chat&user_id=' . $profileId) ?>">💬 Message</a>
+                    <a class="btn btn-secondary" href="<?= BASE_URL ?>/index.php?action=login&amp;redirect=<?= urlencode('index.php?action=chat&user_id=' . $profileId) ?>"><?= ae_icon('message-circle', 16) ?> Message</a>
                 <?php endif; ?>
             </div>
         </div>

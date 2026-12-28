@@ -30,7 +30,7 @@ $canWrite = $isLoggedIn && $authController->canWrite();
                 <h1 class="mb-1" style="font-size:1.85rem;"><?= $esc($group['name']) ?></h1>
                 <p class="text-muted mb-1">
                     Created by <a href="<?= BASE_URL ?>/index.php?action=profile&amp;id=<?= (int) $group['creator_id'] ?>">@<?= $esc($group['creator_username']) ?></a>
-                    · 👥 <?= (int) $group['member_count'] ?> members
+                    · <span class="ae-inline-ic"><?= ae_icon('users', 14) ?> <?= (int) $group['member_count'] ?> members</span>
                 </p>
                 <p class="mb-0"><?= nl2br($esc($group['description'])) ?></p>
             </div>

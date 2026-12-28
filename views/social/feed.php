@@ -57,11 +57,18 @@ $emojis = ['🌾', '🚜', '🌱', '🍅', '🌿', '🐄', '🐓', '🌻', '☀�
                     <div class="composer-toolbar">
                         <div class="composer-tools">
                             <label class="composer-tool-btn" for="composer-media-input">
-                                📷 Photo / GIF
+                                <?= ae_icon('image', 16) ?>
+                                <span>Photo / GIF</span>
                                 <input type="file" id="composer-media-input" name="media" accept="image/jpeg,image/png,image/webp,image/gif" class="visually-hidden">
                             </label>
-                            <button type="button" class="composer-tool-btn" id="toggle-emoji-picker">😊 Emoji</button>
-                            <button type="button" class="composer-tool-btn" id="toggle-gif-picker">🎞️ Farm GIFs</button>
+                            <button type="button" class="composer-tool-btn" id="toggle-emoji-picker">
+                                <?= ae_icon('smile', 16) ?>
+                                <span>Emoji</span>
+                            </button>
+                            <button type="button" class="composer-tool-btn" id="toggle-gif-picker">
+                                <?= ae_icon('clapperboard', 16) ?>
+                                <span>Farm GIFs</span>
+                            </button>
                         </div>
                         <button type="submit" class="btn btn-primary">Publish</button>
                     </div>
@@ -83,18 +90,36 @@ $emojis = ['🌾', '🚜', '🌱', '🍅', '🌿', '🐄', '🐓', '🌻', '☀�
         <?php endif; ?>
 
         <?php if ($isLoggedIn): ?>
-            <div class="feed-tabs mb-3">
+            <div class="feed-tabs ae-segmented mb-3" data-segmented>
+                <span class="ae-seg-pill" aria-hidden="true"></span>
                 <a class="feed-tab<?= $feedFilter === 'all' ? ' active' : '' ?>" href="<?= BASE_URL ?>/index.php?action=feed&amp;filter=all">For You (Prioritized)</a>
                 <a class="feed-tab<?= $feedFilter === 'following' ? ' active' : '' ?>" href="<?= BASE_URL ?>/index.php?action=feed&amp;filter=following">Following</a>
             </div>
         <?php endif; ?>
 
         <?php if (empty($posts)): ?>
-            <div class="card text-center">
+            <div class="card text-center ae-empty-state" data-reveal="fade">
+                <div class="ae-empty-icon" aria-hidden="true"><?= ae_icon('sprout', 30) ?></div>
                 <h3>No posts yet</h3>
-                <p class="text-muted mb-0">
+                <p class="text-muted">
                     <?= $feedFilter === 'following' ? 'Follow some farmers or switch to "For You" to discover public posts.' : 'Be the first to share what is happening on your farm!' ?>
                 </p>
+                <div class="ae-empty-actions">
+                    <?php if ($isLoggedIn && $canWrite && $feedFilter !== 'following'): ?>
+                        <button type="button" class="btn btn-primary btn-sm js-focus-composer">
+                            <?= ae_icon('pen-line', 15) ?>
+                            <span>Write the first post</span>
+                        </button>
+                    <?php elseif ($feedFilter === 'following'): ?>
+                        <a class="btn btn-primary btn-sm" href="<?= BASE_URL ?>/index.php?action=feed&amp;filter=all">Explore For You</a>
+                    <?php else: ?>
+                        <a class="btn btn-primary btn-sm" href="<?= BASE_URL ?>/index.php?action=login">Write the first post</a>
+                    <?php endif; ?>
+                    <a class="btn btn-outline btn-sm" href="<?= BASE_URL ?>/index.php?action=groups">
+                        <?= ae_icon('users', 15) ?>
+                        <span>Browse groups</span>
+                    </a>
+                </div>
             </div>
         <?php else: ?>
             <div class="feed-stream">
@@ -134,7 +159,11 @@ $emojis = ['🌾', '🚜', '🌱', '🍅', '🌿', '🐄', '🐓', '🌻', '☀�
                 <a href="<?= BASE_URL ?>/index.php?action=groups" style="font-size:0.85rem;">See all</a>
             </div>
             <?php if (empty($recommendedGroups)): ?>
-                <p class="text-muted mb-0">No groups available yet.</p>
+                <div class="ae-empty-mini">
+                    <span class="ae-empty-icon-sm" aria-hidden="true"><?= ae_icon('users', 22) ?></span>
+                    <p class="text-muted mb-2">No groups available yet.</p>
+                    <a class="btn btn-outline btn-sm" href="<?= BASE_URL ?>/index.php?action=groups">Browse groups</a>
+                </div>
             <?php else: ?>
                 <ul class="discover-list">
                     <?php foreach ($recommendedGroups as $rg): ?>
@@ -145,7 +174,7 @@ $emojis = ['🌾', '🚜', '🌱', '🍅', '🌿', '🐄', '🐓', '🌻', '☀�
                         ?>
                         <li class="discover-item">
                             <a class="discover-user" href="<?= BASE_URL ?>/index.php?action=group&amp;id=<?= $rgId ?>">
-                                <span class="avatar avatar-sm avatar-fallback" aria-hidden="true">🌱</span>
+                                <span class="avatar avatar-sm avatar-fallback" aria-hidden="true"><?= ae_icon('sprout', 16) ?></span>
                                 <div>
                                     <strong><?= $esc($rg['name']) ?></strong>
                                     <div class="text-muted" style="font-size:0.78rem;">
@@ -153,7 +182,7 @@ $emojis = ['🌾', '🚜', '🌱', '🍅', '🌿', '🐄', '🐓', '🌻', '☀�
                                         <?php if ($rgInvited): ?>
                                             · <span class="badge badge-role-agriculteur">Invited</span>
                                         <?php elseif ($rg['privacy'] === 'private'): ?>
-                                            · 🔒 Private
+                                            · <span class="ae-inline-ic"><?= ae_icon('lock', 12) ?> Private</span>
                                         <?php endif; ?>
                                     </div>
                                 </div>

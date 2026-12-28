@@ -1,4 +1,7 @@
 <?php
+if (!function_exists('ae_icon')) {
+    require_once dirname(__DIR__) . '/partials/icons.php';
+}
 $esc = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 $events = $events ?? [];
 $categories = $categories ?? [];
@@ -80,13 +83,14 @@ $buildUrl = static function (array $overrides = []) use ($baseAction, $archive, 
             <input type="hidden" name="chip" value="<?= $esc($filters['chip']) ?>">
 
             <div class="ev-filter-inputs">
-                <div class="ev-search-field">
+                <div class="ev-search-field ae-search-wrap">
+                    <span class="ae-search-ic" aria-hidden="true"><?= ae_icon('search', 17) ?></span>
                     <label class="visually-hidden" for="ev-list-search">Search events</label>
                     <input
                         type="search"
                         id="ev-list-search"
                         name="search"
-                        class="form-control"
+                        class="form-control ae-search-input"
                         placeholder="Search by title, location or organizer..."
                         value="<?= $esc($filters['search']) ?>"
                     >
@@ -98,7 +102,7 @@ $buildUrl = static function (array $overrides = []) use ($baseAction, $archive, 
                         <option value="0">All categories</option>
                         <?php foreach ($categories as $cat): ?>
                             <option value="<?= $esc($cat->getId()) ?>"<?= $categoryId === (int) $cat->getId() ? ' selected' : '' ?>>
-                                <?= $esc($cat->getIcon() . ' ' . $cat->getName()) ?>
+                                <?= $esc($cat->getName()) ?>
                             </option>
                         <?php endforeach; ?>
                     </select>
@@ -121,7 +125,8 @@ $buildUrl = static function (array $overrides = []) use ($baseAction, $archive, 
             </div>
 
             <?php if (!$archive): ?>
-                <div class="ev-chips" role="group" aria-label="Quick filters">
+                <div class="ev-chips" data-chip-bar role="group" aria-label="Quick filters">
+                    <span class="ae-chip-pill" aria-hidden="true"></span>
                     <?php foreach ($chips as $key => $label): ?>
                         <a
                             class="ev-chip<?= $filters['chip'] === $key ? ' active' : '' ?>"
@@ -135,11 +140,15 @@ $buildUrl = static function (array $overrides = []) use ($baseAction, $archive, 
         </form>
     </section>
 
+    <div class="ev-results-wrap ae-filter-results">
     <?php if (empty($events)): ?>
-        <section class="card text-center ev-empty-state">
-            <h2>No events match your filters</h2>
+        <section class="card text-center ev-empty-state ae-empty-state" data-reveal="fade">
+            <div class="ae-empty-icon" aria-hidden="true"><?= ae_icon('calendar-x', 32) ?></div>
+            <h2>No events match these filters</h2>
             <p class="text-muted">Try adjusting your category, location or search keywords.</p>
-            <a class="btn btn-primary" href="<?= BASE_URL ?>/index.php?action=events">Return to Events Feed</a>
+            <div class="ae-empty-actions">
+                <a class="btn btn-primary" href="<?= BASE_URL ?>/index.php?action=<?= $esc($baseAction) ?><?= $archive ? '' : '&amp;view=all' ?>">Clear filters</a>
+            </div>
         </section>
     <?php else: ?>
         <div class="grid grid-3 ae-stagger">
@@ -169,4 +178,5 @@ $buildUrl = static function (array $overrides = []) use ($baseAction, $archive, 
             </nav>
         <?php endif; ?>
     <?php endif; ?>
+    </div>
 </div>

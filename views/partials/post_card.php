@@ -1,4 +1,7 @@
 <?php
+if (!function_exists('ae_icon')) {
+    require_once __DIR__ . '/icons.php';
+}
 $esc = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 $reactionsMap = PostController::REACTIONS;
 $isLoggedIn = $authController->isAuthenticated();
@@ -30,9 +33,9 @@ $shareVisibility = $post['share_visibility'] ?? 'public';
         <div class="post-shared-banner flex flex-between">
             <span>
                 <?php if ($shareVisibility === 'private'): ?>
-                    🔒 <strong>Privately shared</strong> by you (only visible to you)
+                    <span class="ae-inline-ic"><?= ae_icon('lock', 14) ?> <strong>Privately shared</strong> by you (only visible to you)</span>
                 <?php else: ?>
-                    🔁 <strong>Publicly shared</strong> by <a href="<?= BASE_URL ?>/index.php?action=profile&amp;id=<?= $sharedById ?>"><?= $esc(($post['shared_by_name'] ?? '') !== '' ? $post['shared_by_name'] : $post['shared_by_username']) ?></a>
+                    <span class="ae-inline-ic"><?= ae_icon('repeat-2', 14) ?> <strong>Publicly shared</strong> by <a href="<?= BASE_URL ?>/index.php?action=profile&amp;id=<?= $sharedById ?>"><?= $esc(($post['shared_by_name'] ?? '') !== '' ? $post['shared_by_name'] : $post['shared_by_username']) ?></a></span>
                 <?php endif; ?>
             </span>
             <?php if ($viewerId !== null && $viewerId === $sharedById): ?>
@@ -65,7 +68,7 @@ $shareVisibility = $post['share_visibility'] ?? 'public';
                 <div class="post-time">
                     <span>@<?= $esc($post['username']) ?></span>
                     <?php if (!empty($post['location'])): ?>
-                        <span>· 📍 <?= $esc($post['location']) ?></span>
+                        <span class="ae-inline-ic">· <?= ae_icon('map-pin', 13) ?> <?= $esc($post['location']) ?></span>
                     <?php endif; ?>
                     <span>· <a href="<?= $esc($shareUrl) ?>" class="post-permalink"><?= $esc($createdLabel) ?></a></span>
                 </div>
@@ -88,7 +91,7 @@ $shareVisibility = $post['share_visibility'] ?? 'public';
                     data-name="<?= $esc(mb_strimwidth((string) ($post['display_content'] ?: ('Post by ' . $authorName)), 0, 80, '...')) ?>"
                     data-date="<?= $esc($createdLabel) ?>"
                     data-csrf="<?= $esc($csrfToken ?? '') ?>"
-                >🗑️</button>
+                ><?= ae_icon('trash-2', 16) ?></button>
             </form>
         <?php endif; ?>
     </header>
@@ -135,7 +138,7 @@ $shareVisibility = $post['share_visibility'] ?? 'public';
         <div class="reaction-wrapper">
             <?php if ($isLoggedIn): ?>
                 <button type="button" class="post-action-btn js-reaction-trigger<?= $userReaction ? ' is-reacted' : '' ?>" data-post-id="<?= $postId ?>">
-                    <span class="js-user-reaction-emoji" data-post-id="<?= $postId ?>"><?= $userReaction ? $reactionsMap[$userReaction]['emoji'] : '👍' ?></span>
+                    <span class="js-user-reaction-emoji" data-post-id="<?= $postId ?>"><?= $userReaction ? $reactionsMap[$userReaction]['emoji'] : ae_icon('thumbs-up', 16) ?></span>
                     <span class="js-user-reaction-label" data-post-id="<?= $postId ?>"><?= $userReaction ? $reactionsMap[$userReaction]['label'] : 'React' ?></span>
                 </button>
                 <div class="reaction-picker" role="group" aria-label="Choose a reaction">
@@ -149,23 +152,23 @@ $shareVisibility = $post['share_visibility'] ?? 'public';
                     <?php endforeach; ?>
                 </div>
             <?php else: ?>
-                <a class="post-action-btn" href="<?= $esc($loginRedirect) ?>">👍 React</a>
+                <a class="post-action-btn" href="<?= $esc($loginRedirect) ?>"><?= ae_icon('thumbs-up', 16) ?> React</a>
             <?php endif; ?>
         </div>
 
         <?php if (!$isAdmin): ?>
             <button type="button" class="post-action-btn js-focus-comment" data-post-id="<?= $postId ?>">
-                💬 Comment
+                <?= ae_icon('message-circle', 16) ?> Comment
             </button>
         <?php endif; ?>
 
         <?php if (!$isGroupPost): ?>
             <?php if ($isLoggedIn): ?>
                 <button type="button" class="post-action-btn js-open-share-modal" data-post-id="<?= $postId ?>" data-share-url="<?= $esc($shareUrl) ?>">
-                    🔁 Share
+                    <?= ae_icon('repeat-2', 16) ?> Share
                 </button>
             <?php else: ?>
-                <a class="post-action-btn" href="<?= $esc($loginRedirect) ?>">🔁 Share</a>
+                <a class="post-action-btn" href="<?= $esc($loginRedirect) ?>"><?= ae_icon('repeat-2', 16) ?> Share</a>
             <?php endif; ?>
         <?php endif; ?>
     </div>

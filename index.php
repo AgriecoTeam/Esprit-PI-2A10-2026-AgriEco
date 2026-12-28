@@ -107,6 +107,7 @@ require_once __DIR__ . '/controllers/ReportController.php';
 require_once __DIR__ . '/controllers/GroupController.php';
 require_once __DIR__ . '/controllers/DonController.php';
 require_once __DIR__ . '/controllers/NotificationController.php';
+require_once __DIR__ . '/views/partials/icons.php';
 
 date_default_timezone_set('Africa/Tunis');
 
@@ -2064,11 +2065,13 @@ switch ($action) {
             redirect('products');
         }
         $ratingSummary = $productController->getEcoRatingSummary($id);
+        $relatedProducts = $productController->listRelated($product->getCategoryId(), $product->getId(), 4);
         render($authController, 'products/detail', [
             'pageTitle' => $product->getLabel() . ' | AgriEco',
             'currentPage' => 'catalogue',
             'product' => $product,
             'ratingSummary' => $ratingSummary,
+            'relatedProducts' => $relatedProducts,
         ]);
         break;
 
@@ -2079,8 +2082,14 @@ switch ($action) {
         $productId = (int) (filter_var($post['product_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0);
         $qty = max(1, (int) (filter_var($post['quantity'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 1));
         if ($productId > 0) {
-            $_SESSION['cart'][$productId] = (int) ($_SESSION['cart'][$productId] ?? 0) + $qty;
-            setFlash('success', 'Produit ajouté au panier.');
+            $product = $productController->findById($productId);
+            if ($product !== null && $product->getQuantity() > 0) {
+                $qty = min($qty, $product->getQuantity());
+                $_SESSION['cart'][$productId] = (int) ($_SESSION['cart'][$productId] ?? 0) + $qty;
+                setFlash('success', 'Added to cart');
+            } else {
+                setFlash('error', 'This product is currently out of stock.');
+            }
             redirect('product_show', ['id' => $productId]);
         }
         redirect('products');

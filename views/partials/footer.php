@@ -12,7 +12,7 @@ $footerLoggedIn = $authController->isAuthenticated();
                     AgriEco
                 </span>
                 <p class="footer-tagline" lang="fr">Du champ au client, sans intermédiaire</p>
-                <div class="eco-scale" aria-label="Eco score scale">
+                <div class="eco-scale" data-eco-pop aria-label="Eco score scale">
                     <span class="eco-badge eco-a" data-tooltip="Outstanding environmental score">Éco A</span>
                     <span class="eco-badge eco-b" data-tooltip="Very good environmental score">Éco B</span>
                     <span class="eco-badge eco-c" data-tooltip="Average environmental score">Éco C</span>

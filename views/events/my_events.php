@@ -1,4 +1,7 @@
 <?php
+if (!function_exists('ae_icon')) {
+    require_once dirname(__DIR__) . '/partials/icons.php';
+}
 $esc = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 $events = $events ?? [];
 $canWrite = (bool) ($canWrite ?? false);
@@ -104,14 +107,14 @@ $statusClasses = [
                                     <a href="<?= BASE_URL ?>/index.php?action=events_show&amp;id=<?= $esc($evId) ?>">
                                         <strong><?= $esc($ev->getTitle()) ?></strong>
                                     </a>
-                                    <div class="text-muted" style="font-size:0.85rem;">📍 <?= $esc($ev->getGovernorate()) ?></div>
+                                    <div class="text-muted ae-inline-ic" style="font-size:0.85rem;"><?= ae_icon('map-pin', 13) ?> <?= $esc($ev->getGovernorate()) ?></div>
                                     <?php if ($evStatus === 'rejected' && $ev->getRejectionReason()): ?>
                                         <div class="field-error" style="font-size:0.85rem;">
                                             Reason: <?= $esc($ev->getRejectionReason()) ?>
                                         </div>
                                     <?php endif; ?>
                                 </td>
-                                <td><?= $esc($ev->getCategoryIcon() . ' ' . $ev->getCategoryName()) ?></td>
+                                <td><span class="ae-inline-ic"><?= ae_event_category_icon($ev->getCategorySlug(), $ev->getCategoryIcon(), 15) ?> <?= $esc($ev->getCategoryName()) ?></span></td>
                                 <td><?= $esc($dateText) ?></td>
                                 <td>
                                     <?= $ev->isFree()

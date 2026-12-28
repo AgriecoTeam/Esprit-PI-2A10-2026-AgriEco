@@ -35,35 +35,6 @@
         });
     });
 
-    var active = null;
-    var resetTilt = function () {
-        if (active) {
-            active.style.removeProperty('--rx');
-            active.style.removeProperty('--ry');
-            active = null;
-        }
-    };
-    document.addEventListener('pointermove', function (e) {
-        var card = e.target.closest ? e.target.closest('body.front-office .card') : null;
-        if (card !== active) {
-            resetTilt();
-            active = card;
-        }
-        if (!card || e.pointerType === 'touch') {
-            return;
-        }
-        var r = card.getBoundingClientRect();
-        var x = e.clientX - r.left, y = e.clientY - r.top;
-        card.style.setProperty('--mx', x + 'px');
-        card.style.setProperty('--my', y + 'px');
-        if (motion && card.classList.contains('ev-card')) {
-            var clamp = function (v) { return Math.max(-2.5, Math.min(2.5, v)); };
-            card.style.setProperty('--rx', clamp((0.5 - y / r.height) * 5) + 'deg');
-            card.style.setProperty('--ry', clamp((x / r.width - 0.5) * 5) + 'deg');
-        }
-    }, { passive: true });
-    document.documentElement.addEventListener('pointerleave', resetTilt);
-
     // Endless featured carousel: glides one card every few seconds (same glide as the arrows),
     // pauses on hover/focus/touch, and the centre card grows.
     var LOOP_SELECTOR = '#row-featured'; // use '.ev-scroll-row' to loop every row
@@ -128,16 +99,53 @@
 
         var paint = function () {
             var mid = pos + box.clientWidth / 2;
-            var reach = box.clientWidth * 0.42;
+            var reach = box.clientWidth * 0.44;
+            var bestK = 0;
+            var bestF = -1;
             for (var k = 0; k < items.length; k++) {
                 var f = Math.max(0, 1 - Math.abs(lefts[k] + widths[k] / 2 - mid) / reach);
-                items[k].style.setProperty('--f', (f * f * (3 - 2 * f)).toFixed(3));
+                var smooth = f * f * (3 - 2 * f);
+                items[k].style.setProperty('--f', smooth.toFixed(3));
+                if (smooth > bestF) {
+                    bestF = smooth;
+                    bestK = k;
+                }
+            }
+            if (dots.length > 0) {
+                var activeDot = bestK % cards.length;
+                for (var d = 0; d < dots.length; d++) {
+                    dots[d].classList.toggle('is-active', d === activeDot);
+                    dots[d].setAttribute('aria-current', d === activeDot ? 'true' : 'false');
+                }
             }
         };
 
         var go = function (dir) {
             anim = { from: pos, to: pos + dir * pitch, start: performance.now() };
         };
+
+        var goToIndex = function (idx) {
+            var targetLeft = lefts[copies * cards.length + idx] + widths[copies * cards.length + idx] / 2 - box.clientWidth / 2;
+            anim = { from: pos, to: targetLeft, start: performance.now() };
+            nextAt = performance.now() + LOOP_INTERVAL;
+        };
+
+        var dotsWrap = document.getElementById('ev-featured-dots');
+        var dots = [];
+        if (dotsWrap) {
+            dotsWrap.innerHTML = '';
+            cards.forEach(function (_, idx) {
+                var dot = document.createElement('button');
+                dot.type = 'button';
+                dot.className = 'ev-carousel-dot' + (idx === 0 ? ' is-active' : '');
+                dot.setAttribute('aria-label', 'Show featured event ' + (idx + 1));
+                dot.addEventListener('click', function () { goToIndex(idx); });
+                dotsWrap.appendChild(dot);
+                dots.push(dot);
+            });
+            dotsWrap.addEventListener('pointerenter', function (e) { hover = e.pointerType === 'mouse'; });
+            dotsWrap.addEventListener('pointerleave', function () { hover = false; nextAt = performance.now() + 1500; });
+        }
 
         var tick = function (now) {
             requestAnimationFrame(tick);
@@ -210,8 +218,16 @@
             });
         }, { threshold: 0.12 });
         document.querySelectorAll('.ev-card:not([data-clone])').forEach(function (card) {
-            card.classList.add('ae-wait');
-            io.observe(card);
+            if (card.closest('.ev-loop')) {
+                return;
+            }
+            var rect = card.getBoundingClientRect();
+            if (rect.top < window.innerHeight * 0.96 && rect.left < window.innerWidth) {
+                card.classList.add('ae-pop');
+            } else {
+                card.classList.add('ae-wait');
+                io.observe(card);
+            }
         });
     }
 

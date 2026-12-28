@@ -2,10 +2,15 @@
 
 declare(strict_types=1);
 
+if (!function_exists('ae_icon')) {
+    require_once dirname(__DIR__) . '/partials/icons.php';
+}
+
 $categories = is_array($categories ?? null) ? $categories : [];
 $search = (string) ($search ?? '');
 $csrfToken = (string) ($csrfToken ?? '');
 $isAdmin = isset($authController) && $authController instanceof AuthController && $authController->hasRole('admin');
+$canCreate = isset($authController) && $authController->isAuthenticated() && in_array((string) ($_SESSION['role'] ?? ''), ['agriculteur', 'admin'], true);
 
 $catVal = static function ($cat, string $key, string $default = ''): string {
     if (is_array($cat)) {
@@ -28,24 +33,25 @@ $catVal = static function ($cat, string $key, string $default = ''): string {
             <p class="muted">Explore fresh harvests and product categories directly from local producers.</p>
         </div>
         <div class="actions">
-            <a class="btn btn-primary" href="<?= BASE_URL ?>/index.php?action=products">All Products</a>
-            <?php if (isset($authController) && $authController->isAuthenticated() && in_array((string) ($_SESSION['role'] ?? ''), ['agriculteur', 'admin'], true)): ?>
-                <a class="btn btn-secondary" href="<?= BASE_URL ?>/index.php?action=product_create">Add Product</a>
+            <nav class="ae-segmented ae-cat-switch" data-segmented aria-label="Catalogue view">
+                <span class="ae-seg-pill" aria-hidden="true"></span>
+                <a class="ae-seg-btn" href="<?= BASE_URL ?>/index.php?action=products">All products</a>
+                <a class="ae-seg-btn active" href="<?= BASE_URL ?>/index.php?action=categories" aria-current="page">Categories</a>
+            </nav>
+            <?php if ($canCreate): ?>
+                <a class="btn btn-primary" href="<?= BASE_URL ?>/index.php?action=product_create">Add Product</a>
             <?php endif; ?>
         </div>
     </div>
 
-    <form class="filter-bar" method="get" action="<?= BASE_URL ?>/index.php" novalidate>
-        <input type="hidden" name="action" value="categories">
-        <input type="search" name="search" value="<?= htmlspecialchars($search, ENT_QUOTES, 'UTF-8') ?>" placeholder="Search categories...">
-        <button type="submit" class="btn btn-secondary">Search</button>
-        <?php if ($search !== ''): ?>
-            <a class="btn btn-ghost" href="<?= BASE_URL ?>/index.php?action=categories">Reset</a>
-        <?php endif; ?>
-    </form>
+    <?php
+    $catalogueMode = 'categories';
+    $categoryId = 0;
+    require dirname(__DIR__) . '/partials/catalogue_search.php';
+    ?>
 
     <?php if ($isAdmin): ?>
-        <div class="card section-gap">
+        <div class="card section-gap mb-3">
             <h2>New Category</h2>
             <form method="post" action="<?= BASE_URL ?>/index.php?action=category_create" class="form-grid" novalidate>
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
@@ -72,12 +78,17 @@ $catVal = static function ($cat, string $key, string $default = ''): string {
     <?php endif; ?>
 
     <?php if (empty($categories)): ?>
-        <div class="card">
-            <p>No categories found.</p>
+        <div class="card text-center ae-empty-state" data-reveal="fade">
+            <div class="ae-empty-icon" aria-hidden="true"><?= ae_icon('search', 30) ?></div>
+            <h3>No categories found</h3>
+            <p class="text-muted">Try clearing your search to browse all categories.</p>
+            <div class="ae-empty-actions">
+                <a class="btn btn-primary btn-sm" href="<?= BASE_URL ?>/index.php?action=categories">Reset search</a>
+            </div>
         </div>
     <?php else: ?>
-        <div class="grid grid-3">
-            <?php foreach ($categories as $cat): ?>
+        <div class="grid grid-3 ae-stagger ae-filter-results">
+            <?php foreach ($categories as $idx => $cat): ?>
                 <?php
                 $catId = (int) $catVal($cat, 'id', '0');
                 $catName = $catVal($cat, 'name', 'Category');
@@ -86,20 +97,21 @@ $catVal = static function ($cat, string $key, string $default = ''): string {
                 $imgSrc = $catImg !== ''
                     ? BASE_URL . '/assets/CatPics/' . rawurlencode($catImg)
                     : BASE_URL . '/assets/img/placeholder-category.svg';
+                $browseUrl = BASE_URL . '/index.php?action=products&category_id=' . $catId;
                 ?>
-                <article class="card">
-                    <a href="<?= BASE_URL ?>/index.php?action=products&amp;category_id=<?= $catId ?>">
-                        <img src="<?= htmlspecialchars($imgSrc, ENT_QUOTES, 'UTF-8') ?>" alt="<?= htmlspecialchars($catName, ENT_QUOTES, 'UTF-8') ?>" class="card-img">
-                    </a>
+                <article class="card card-hover ae-media-card ae-clickable-card" data-reveal="rise" style="--reveal-i:<?= (int) ($idx % 6) ?>">
+                    <div class="ae-card-media-wrap">
+                        <img src="<?= htmlspecialchars($imgSrc, ENT_QUOTES, 'UTF-8') ?>" alt="<?= htmlspecialchars($catName, ENT_QUOTES, 'UTF-8') ?>" class="card-img" loading="lazy">
+                    </div>
                     <div class="card-body">
-                        <h3><a href="<?= BASE_URL ?>/index.php?action=products&amp;category_id=<?= $catId ?>"><?= htmlspecialchars($catName, ENT_QUOTES, 'UTF-8') ?></a></h3>
+                        <h3><a class="ae-stretched-link" href="<?= htmlspecialchars($browseUrl, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($catName, ENT_QUOTES, 'UTF-8') ?></a></h3>
                         <?php if ($catDesc !== ''): ?>
                             <p class="muted"><?= htmlspecialchars($catDesc, ENT_QUOTES, 'UTF-8') ?></p>
                         <?php endif; ?>
                         <div class="card-actions">
-                            <a class="btn btn-sm btn-secondary" href="<?= BASE_URL ?>/index.php?action=products&amp;category_id=<?= $catId ?>">Browse</a>
+                            <a class="btn btn-sm btn-primary ae-card-cta" href="<?= htmlspecialchars($browseUrl, ENT_QUOTES, 'UTF-8') ?>">Browse</a>
                             <?php if ($isAdmin && $catId > 0): ?>
-                                <form method="post" action="<?= BASE_URL ?>/index.php?action=category_delete" class="inline-form">
+                                <form method="post" action="<?= BASE_URL ?>/index.php?action=category_delete" class="inline-form ae-card-elevated">
                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                                     <input type="hidden" name="id" value="<?= $catId ?>">
                                     <button type="submit" class="btn btn-sm btn-danger">Delete</button>

@@ -38,6 +38,7 @@ $navAttrs = static function (string $page, string $extraClass = '') use ($curren
         </button>
 
         <ul class="nav-menu" id="ae-nav-menu">
+            <span class="ae-nav-indicator" aria-hidden="true"></span>
             <li><a <?= $navAttrs('home') ?> href="<?= BASE_URL ?>/index.php?action=home">Home</a></li>
             <li><a <?= $navAttrs('feed') ?> href="<?= BASE_URL ?>/index.php?action=feed">Feed</a></li>
             <li><a <?= $navAttrs('groups') ?> href="<?= BASE_URL ?>/index.php?action=groups">Groups</a></li>

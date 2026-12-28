@@ -1,4 +1,7 @@
 <?php
+if (!function_exists('ae_icon')) {
+    require_once dirname(__DIR__) . '/partials/icons.php';
+}
 $esc = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 $upcoming = $upcoming ?? [];
 $past = $past ?? [];
@@ -51,7 +54,7 @@ $canWrite = (bool) ($canWrite ?? false);
                                     <a href="<?= BASE_URL ?>/index.php?action=events_show&amp;id=<?= $esc($evId) ?>">
                                         <strong><?= $esc($ev->getTitle()) ?></strong>
                                     </a>
-                                    <div class="text-muted" style="font-size:0.85rem;"><?= $esc($ev->getCategoryIcon() . ' ' . $ev->getCategoryName()) ?></div>
+                                    <div class="text-muted ae-inline-ic" style="font-size:0.85rem;"><?= ae_event_category_icon($ev->getCategorySlug(), $ev->getCategoryIcon(), 14) ?> <?= $esc($ev->getCategoryName()) ?></div>
                                 </td>
                                 <td><?= $esc($ev->getOrganizerName()) ?></td>
                                 <td><?= $esc($dateText) ?></td>
